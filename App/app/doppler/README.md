@@ -25,7 +25,8 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
   App/app/doppler/test/test_core.c -o ./test-doppler-core -lm
 ./test-doppler-core
 cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  -DENABLE_FEAT_F4HWN -DENABLE_CHINESE -DENABLE_FMRADIO -IApp \
-  App/app/doppler/test/test_adapter.c -o ./test-doppler-adapter
+  -DENABLE_FEAT_F4HWN -DENABLE_CHINESE -DENABLE_FMRADIO \
+  -DENABLE_WIDE_RX -DENABLE_BK4829_RX_760 -IApp \
+  App/app/doppler/test/test_adapter.c App/frequencies.c -o ./test-doppler-adapter
 ./test-doppler-adapter
 ```

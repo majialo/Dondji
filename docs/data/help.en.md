@@ -713,14 +713,14 @@ Legacy Chinese channel names: `0x020000`–`0x023FFF` (non-overlapping with font
     Answer: TX/RX current swings move the voltage meter, like an old e-bike sagging when you twist the throttle. Normal. Some other firmwares freeze the battery display during TX so it looks “steadier.”
 
 14. **What bands work with full unlock? Hardware limits?**  
-    Answer: Limited by **BK4819**: Band1 ~18–630 MHz, Band2 ~84–1300 MHz; **630–840 MHz is a hardware dead zone** — firmware cannot bypass it.
+    The **BK4829** datasheet (DS-BK4829-E01 V1.0) specifies 18–580 MHz and 760–1160 MHz. Fusion permits reception from 18 MHz up to 630 MHz (exclusive) and from 760–1300 MHz. Reception outside the datasheet range is experimental.
 
     **Full unlock (F_LOCK_NONE) approximate ranges:**
 
     | Mode | Receive (RX) | Transmit (TX) |
     |------|-----------|-----------|
     | Standard | 50 MHz ~ 600 MHz | 50 MHz ~ 600 MHz |
-    | Wide RX mode | 18 MHz ~ 1300 MHz (dead zone excluded) | 18 MHz ~ 600 MHz + 470 MHz ~ 1300 MHz |
+    | Wide RX mode | 18 MHz up to 630 MHz (exclusive), plus 760–1300 MHz (Fusion) or 840–1300 MHz (other builds) | Existing TX limits apply. The added 760–840 MHz window is RX only, excluding 840 MHz. |
 
     **Menu “Lock Band” common options (current firmware, including compile-time items):**
 

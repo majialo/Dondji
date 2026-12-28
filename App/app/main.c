@@ -654,7 +654,11 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 RADIO_ConfigureChannel(Vfo, VFO_CONFIGURE_RELOAD);
             }
 
-            Frequency = FREQUENCY_RoundToStep(Frequency, gTxVfo->StepFrequency);
+            #ifdef ENABLE_BK4829_RX_760
+                Frequency = FREQUENCY_RoundRxToStep(Frequency, gTxVfo->StepFrequency);
+            #else
+                Frequency = FREQUENCY_RoundToStep(Frequency, gTxVfo->StepFrequency);
+            #endif
 
             if (Frequency >= BX4819_band1.upper && Frequency < BX4819_band2.lower)
             {   // clamp the frequency to the limit

@@ -19,13 +19,22 @@
 #include "settings.h"
 #include <assert.h>
 
-// the BK4819 has 2 bands it covers, 18MHz ~ 630MHz and 760MHz ~ 1300MHz
+// BK4829 datasheet DS-BK4829-E01 V1.0 specifies 18-580 MHz and 760-1160 MHz.
+// Wide RX firmware allows [18, 630) MHz and extends the upper limit to 1300 MHz.
+// Fusion starts the upper RX window at 760 MHz. TX keeps its legacy 840 MHz gate.
+// Frequency constants are in 10 Hz steps.
 
 #define BX4819_band1_lower 1800000
 #define BX4819_band2_upper 130000000
+#define BK4829_LEGACY_HIGH_MIN 84000000u
+#ifdef ENABLE_BK4829_RX_760
+#define BK4829_RX_HIGH_MIN 76000000u
+#else
+#define BK4829_RX_HIGH_MIN BK4829_LEGACY_HIGH_MIN
+#endif
 
 const freq_band_table_t BX4819_band1 = {BX4819_band1_lower,  63000000};
-const freq_band_table_t BX4819_band2 = {84000000, BX4819_band2_upper};
+const freq_band_table_t BX4819_band2 = {BK4829_RX_HIGH_MIN, BX4819_band2_upper};
 
 const freq_band_table_t frequencyBandTable[] =
 {
@@ -159,11 +168,28 @@ uint32_t FREQUENCY_RoundToStep(uint32_t freq, uint16_t step)
     return (freq + (step + 1) / 2) / step * step;
 }
 
+#ifdef ENABLE_BK4829_RX_760
+uint32_t FREQUENCY_RoundRxToStep(uint32_t frequency, uint16_t step)
+{
+    const uint32_t rounded = FREQUENCY_RoundToStep(frequency, step);
+    return RX_freq_check(rounded) == 0 ? rounded : frequency;
+}
+
+bool FREQUENCY_IsRxOnlyExtension(uint32_t frequency)
+{
+    return frequency >= BK4829_RX_HIGH_MIN && frequency < BK4829_LEGACY_HIGH_MIN;
+}
+#endif
+
 int32_t TX_freq_check(const uint32_t Frequency)
 {   // return '0' if TX frequency is allowed
     // otherwise return '-1'
 
-    if (RX_freq_check(Frequency))
+    if (RX_freq_check(Frequency)
+#ifdef ENABLE_BK4829_RX_760
+        || FREQUENCY_IsRxOnlyExtension(Frequency)
+#endif
+    )
         return -1;
 
     switch (gSetting_F_LOCK)
@@ -280,7 +306,7 @@ int32_t RX_freq_check(const uint32_t Frequency)
         return -1;  // not allowed outside this range
 
     if (Frequency >= BX4819_band1.upper && Frequency < BX4819_band2.lower)
-        return -1;  // BX chip does not work in this range
+        return -1;  // gap between the firmware's two RX windows
 
     return 0;  // OK frequency
 }

@@ -196,6 +196,7 @@
                 "ENABLE_SMALL_BOLD": false,
                 "ENABLE_CHINESE_ONLY": true,
                 "ENABLE_DOPPLER": true,
+                "ENABLE_BK4829_RX_760": true,
                 "EDITION_STRING": "Fusion",
                 "TARGET": "Dondji.fusion"
             }

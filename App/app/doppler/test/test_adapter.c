@@ -21,10 +21,12 @@ KEY_Code_t gKeyReading0, gKeyReading1;
 uint16_t gDebounceCounter, gBacklightCountdown_500ms, gBatteryCheckCounter;
 uint16_t gBatteryVoltages[4], gBatteryCurrent, gBatteryUpdateDelayCountdown;
 uint8_t gPttDebounceCounter, gReducedService, gUpdateStatus, gBatteryVoltageIndex;
+uint8_t gSetting_F_LOCK;
 uint8_t gDualPttTxVfo = UINT8_MAX;
 int8_t gScanStateDir;
 bool gCssBackgroundScan, gPttIsPressed, gKeyBeingHeld, gEnableSpeaker;
 bool gUpdateDisplay, gMute, gBatteryUpdatePaused, gFmRadioMode;
+bool gSetting_350EN;
 volatile bool gNextTimeslice, gNextTimeslice_500ms;
 volatile uint8_t gSerialConfigCountDown_500ms;
 uint8_t gFrameBuffer[FRAME_LINES][LCD_WIDTH], gStatusLine[LCD_WIDTH];
@@ -128,12 +130,6 @@ void BK4819_SetFrequency(uint32_t frequency)
     regs[BK4819_REG_39] = (uint16_t)(frequency >> 16);
     ++retunes;
 }
-int32_t RX_freq_check(uint32_t frequency)
-{
-    return frequency < 1800000u || frequency > 130000000u ||
-           (frequency >= 63000000u && frequency < 84000000u) ? -1 : 0;
-}
-
 static void test_modal(void)
 {
     gRxVfo = &gEeprom.VfoInfo[0];
@@ -245,13 +241,13 @@ static void test_frequency_and_audio(void)
     g.s.f0 = 630000000u;
     retune();
     assert(!g.live && g.tuned == 43780000u && retunes == 1);
-    g.s.f0 = 840000000u;
+    g.s.f0 = 760000000u;
     g.s.dial = -6;
     retune();
     assert(!g.live && retunes == 1);
     g.s.dial = 0;
     retune();
-    assert(g.live && retunes == 2);
+    assert(g.live && g.tuned == 76000000u && retunes == 2);
 
     rssi = -100;
     audioChanges = 0;
@@ -273,8 +269,26 @@ static void test_frequency_and_audio(void)
     assert(g.age == 2970000 && g.s.vcms == 0);
 }
 
+static void test_rx_limits(void)
+{
+    assert(RX_freq_check(1799999u) != 0 && RX_freq_check(1800000u) == 0);
+    assert(RX_freq_check(62999999u) == 0 && RX_freq_check(63000000u) != 0);
+    assert(RX_freq_check(75999999u) != 0 && RX_freq_check(76000000u) == 0);
+    assert(RX_freq_check(83999999u) == 0 && RX_freq_check(84000000u) == 0);
+    assert(RX_freq_check(130000000u) == 0 && RX_freq_check(130000001u) != 0);
+    assert(FREQUENCY_GetBand(76000000u) == BAND7_470MHz);
+    // The 15 kHz step can otherwise round down into the gap on a VFO reload.
+    assert(FREQUENCY_RoundToStep(76000000u, 1500u) < 76000000u);
+    assert(FREQUENCY_RoundRxToStep(76000000u, 1500u) == 76000000u);
+    assert(FREQUENCY_RoundRxToStep(130000000u, 3000u) == 130000000u);
+    gSetting_F_LOCK = F_LOCK_NONE;
+    assert(TX_freq_check(76000000u) != 0 && TX_freq_check(83999999u) != 0);
+    assert(TX_freq_check(84000000u) == 0 && TX_freq_check(130000000u) != 0);
+}
+
 int main(void)
 {
+    test_rx_limits();
     test_modal();
     for (uint8_t mode = 0; mode < 3; mode++) {
         test_pass(145800000u, mode);

@@ -503,9 +503,8 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     //
     // 1) 0xFFFF → 0x0007（band=7 无效标记，与旧版归一化一致）
     // 2) 清除 exclude 位（扫描排除是会话级标志，每次开机复位）
-    // 3) 非 0xFFFF 的 MR 槽校验 MR 块 RX 频率：超出 BK4819 硬件范围
-    //    （1.8–1300MHz，含 630–840MHz 盲区）的 Flash 残留标记为未用，
-    //    避免乱码信道显示
+    // 3) 非 0xFFFF 的 MR 槽按当前固件的 RX_freq_check 校验频率，
+    //    将落在接收窗口之外的 Flash 残留标记为未用。
     //
     // 写驱动对相同数据自动跳过擦写（memcmp 保护），稳态开机零磨损；
     // 有变化时仅一次整区擦写（原版为每个变动槽各一次 4KB 扇区擦写）。

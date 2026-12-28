@@ -568,7 +568,11 @@ static void TuneToPeak()
 
 static void DeInitSpectrum()
 {
+#ifdef ENABLE_BK4829_RX_760
+    SetF(RX_freq_check(initialFreq) == 0 ? initialFreq : gTxVfo->pRX->Frequency);
+#else
     SetF(initialFreq);
+#endif
     RestoreRegisters();
     isInitialized = false;
 }
@@ -898,6 +902,10 @@ static void UpdateCurrentFreqStill(bool inc)
     {
         f -= offset;
     }
+#ifdef ENABLE_BK4829_RX_760
+    if (RX_freq_check(f) != 0)
+        return;
+#endif
     SetF(f);
     redrawScreen = true;
 }
@@ -1959,7 +1967,11 @@ static void OnKeyDownFreqInput(uint8_t key)
         UpdateFreqInput(key);
         break;
     case KEY_MENU:
+#ifdef ENABLE_BK4829_RX_760
+        if (RX_freq_check(tempFreq) != 0)
+#else
         if (tempFreq < F_MIN || tempFreq > F_MAX)
+#endif
         {
             break;
         }
@@ -2279,6 +2291,15 @@ static void Scan()
 {
     uint8_t slot = GetHistorySlot(scanInfo.i);
 
+#ifdef ENABLE_BK4829_RX_760
+    // Preserve the sweep's frequency axis while skipping invalid samples.
+    if (RX_freq_check(scanInfo.f) != 0) {
+        SetRssiHistory(scanInfo.i, 0);
+        PaintWaterfallLive(slot);
+        return;
+    }
+#endif
+
     if (rssiHistory[slot] != RSSI_MAX_VALUE
 #ifdef ENABLE_SCAN_RANGES
         && !IsBlacklisted(scanInfo.i)
@@ -2339,7 +2360,11 @@ static void UpdateScan()
 
     /* Always take this sweep's peak so a stale listen RSSI cannot re-lock. */
     UpdatePeakInfoForce();
-    if (scanInfo.rssiMax >= settings.rssiTriggerLevel)
+    if (scanInfo.rssiMax >= settings.rssiTriggerLevel
+#ifdef ENABLE_BK4829_RX_760
+        && scanInfo.fPeak != 0
+#endif
+    )
     {
         /* One noisy pass is not a QSO; require two full sweeps over the line. */
         if (++overLevelPasses >= 2)

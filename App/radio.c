@@ -486,7 +486,11 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
     else if (frequency > frequencyBandTable[band].upper)
         frequency = frequencyBandTable[band].upper;
     else if (channel >= FREQ_CHANNEL_FIRST)
+#ifdef ENABLE_BK4829_RX_760
+        frequency = FREQUENCY_RoundRxToStep(frequency, pVfo->StepFrequency);
+#else
         frequency = FREQUENCY_RoundToStep(frequency, pVfo->StepFrequency);
+#endif
 
     pVfo->freq_config_RX.Frequency = frequency;
 
@@ -997,6 +1001,11 @@ void RADIO_SetupRegisters(bool switchToForeground)
 
 void RADIO_SetTxParameters(void)
 {
+#ifdef ENABLE_BK4829_RX_760
+    // Some callers set up the RF path directly, outside RADIO_PrepareTX.
+    if (FREQUENCY_IsRxOnlyExtension(gCurrentVfo->pTX->Frequency))
+        return;
+#endif
     BK4819_FilterBandwidth_t Bandwidth = gCurrentVfo->CHANNEL_BANDWIDTH;
 
     #ifdef ENABLE_FEAT_F4HWN_NARROWER
@@ -1252,6 +1261,12 @@ void RADIO_PrepareTX(void)
 
     RADIO_SelectCurrentVfo();
 
+#ifdef ENABLE_BK4829_RX_760
+    if (FREQUENCY_IsRxOnlyExtension(gCurrentVfo->pTX->Frequency)) {
+        State = VFO_STATE_TX_DISABLE;
+        gVfoConfigureMode = VFO_CONFIGURE;
+    } else
+#endif
 #ifdef ENABLE_FEAT_F4HWN
         if(TX_freq_check(gCurrentVfo->pTX->Frequency) != 0 && gCurrentVfo->TX_LOCK == true
     #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
