@@ -79,52 +79,80 @@ static const uint8_t U8RssiMap[] = {
     63,
 };
 
+typedef enum ScanStep
+{
+    S_STEP_0_01kHz,
+    S_STEP_0_1kHz,
+    S_STEP_0_5kHz,
+    S_STEP_1_0kHz,
+
+    S_STEP_2_5kHz,
+    S_STEP_5_0kHz,
+    S_STEP_6_25kHz,
+    S_STEP_8_33kHz,
+    S_STEP_10_0kHz,
+    S_STEP_12_5kHz,
+    S_STEP_15_0kHz,
+    S_STEP_20_0kHz,
+    S_STEP_25_0kHz,
+    S_STEP_50_0kHz,
+    S_STEP_100_0kHz,
+    S_STEP_COUNT,
+} ScanStep;
+
 static const uint16_t scanStepValues[] = {
-    1,
-    10,
-    50,
-    100,
-    250,
-    500,
-    625,
-    833,
-    1000,
-    1250,
-    1500,
-    2000,
-    2500,
-    5000,
-    10000,
+    [S_STEP_0_01kHz]  = 1,
+    [S_STEP_0_1kHz]   = 10,
+    [S_STEP_0_5kHz]   = 50,
+    [S_STEP_1_0kHz]   = 100,
+    [S_STEP_2_5kHz]   = 250,
+    [S_STEP_5_0kHz]   = 500,
+    [S_STEP_6_25kHz]  = 625,
+    [S_STEP_8_33kHz]  = 833,
+    [S_STEP_10_0kHz]  = 1000,
+    [S_STEP_12_5kHz]  = 1250,
+    [S_STEP_15_0kHz]  = 1500,
+    [S_STEP_20_0kHz]  = 2000,
+    [S_STEP_25_0kHz]  = 2500,
+    [S_STEP_50_0kHz]  = 5000,
+    [S_STEP_100_0kHz] = 10000,
 };
 
-static const uint16_t scanStepBWRegValues[] = {
-    //     RX  RXw TX  BW
-    // 0b0 000 000 001 01 1000
-    // 1
-    0b0000000001011000, // 6.25
-    // 10
-    0b0000000001011000, // 6.25
-    // 50
-    0b0000000001011000, // 6.25
-    // 100
-    0b0000000001011000, // 6.25
-    // 250
-    0b0000000001011000, // 6.25
-    // 500
-    0b0010010001011000, // 6.25
-    // 625
-    0b0100100001011000, // 6.25
-    // 833
-    0b0110110001001000, // 6.25
-    // 1000
-    0b0110110001001000, // 6.25
-    // 1250
-    0b0111111100001000, // 6.25
-    // 2500
-    0b0011011000101000, // 25
-    // 10000
-    0b0011011000101000, // 25
+// BK4829 Registers Table DRT01-230606-C01 V1.0, REG_43, pp. 24-25.
+// Use the same RF code for normal and weak signals. The 2-5.5 kHz values
+// (0.5 kHz per code) double in mode 10. Preserve the reset LPF2 and bit 3.
+enum {
+    SCAN_BW_MODE_12_5_KHZ = 0,
+    SCAN_BW_MODE_6_25_KHZ = 1,
+    SCAN_BW_MODE_25_KHZ = 2,
 };
+#define SCAN_REG43(rf, mode) (((rf) << 12) | ((rf) << 9) | ((mode) << 4) | 0x0048u)
+
+// Use the smallest documented RF width that reaches half the step, capped
+// at 11 kHz per side. Steps over 22 kHz can leave gaps between samples.
+static const uint16_t scanStepBWRegValues[] = {
+    [S_STEP_0_01kHz]  = SCAN_REG43(0u, SCAN_BW_MODE_6_25_KHZ), // 2.0 kHz
+    [S_STEP_0_1kHz]   = SCAN_REG43(0u, SCAN_BW_MODE_6_25_KHZ), // 2.0 kHz
+    [S_STEP_0_5kHz]   = SCAN_REG43(0u, SCAN_BW_MODE_6_25_KHZ), // 2.0 kHz
+    [S_STEP_1_0kHz]   = SCAN_REG43(0u, SCAN_BW_MODE_6_25_KHZ), // 2.0 kHz
+    [S_STEP_2_5kHz]   = SCAN_REG43(0u, SCAN_BW_MODE_6_25_KHZ), // 2.0 kHz
+    [S_STEP_5_0kHz]   = SCAN_REG43(1u, SCAN_BW_MODE_6_25_KHZ), // 2.5 kHz
+    [S_STEP_6_25kHz]  = SCAN_REG43(3u, SCAN_BW_MODE_6_25_KHZ), // 3.5 kHz
+    [S_STEP_8_33kHz]  = SCAN_REG43(5u, SCAN_BW_MODE_12_5_KHZ), // 4.5 kHz
+    [S_STEP_10_0kHz]  = SCAN_REG43(6u, SCAN_BW_MODE_12_5_KHZ), // 5.0 kHz
+    [S_STEP_12_5kHz]  = SCAN_REG43(3u, SCAN_BW_MODE_25_KHZ),   // 7.0 kHz
+    [S_STEP_15_0kHz]  = SCAN_REG43(4u, SCAN_BW_MODE_25_KHZ),   // 8.0 kHz
+    [S_STEP_20_0kHz]  = SCAN_REG43(6u, SCAN_BW_MODE_25_KHZ),   // 10.0 kHz
+    [S_STEP_25_0kHz]  = SCAN_REG43(7u, SCAN_BW_MODE_25_KHZ),   // 11.0 kHz
+    [S_STEP_50_0kHz]  = SCAN_REG43(7u, SCAN_BW_MODE_25_KHZ),   // 11.0 kHz
+    [S_STEP_100_0kHz] = SCAN_REG43(7u, SCAN_BW_MODE_25_KHZ),   // 11.0 kHz
+};
+#undef SCAN_REG43
+
+_Static_assert(ARRAY_SIZE(scanStepValues) == ARRAY_SIZE(scanStepBWRegValues),
+               "Every spectrum step needs a REG_43 value");
+_Static_assert(ARRAY_SIZE(scanStepValues) == S_STEP_COUNT,
+               "Spectrum step table must match ScanStep");
 
 static const uint16_t listenBWRegValues[] = {
     0b0011011000101000, // 25
@@ -146,26 +174,6 @@ typedef enum StepsCount
     STEPS_32,
     STEPS_16,
 } StepsCount;
-
-typedef enum ScanStep
-{
-    S_STEP_0_01kHz,
-    S_STEP_0_1kHz,
-    S_STEP_0_5kHz,
-    S_STEP_1_0kHz,
-
-    S_STEP_2_5kHz,
-    S_STEP_5_0kHz,
-    S_STEP_6_25kHz,
-    S_STEP_8_33kHz,
-    S_STEP_10_0kHz,
-    S_STEP_12_5kHz,
-    S_STEP_15_0kHz,
-    S_STEP_20_0kHz,
-    S_STEP_25_0kHz,
-    S_STEP_50_0kHz,
-    S_STEP_100_0kHz,
-} ScanStep;
 
 typedef struct SpectrumSettings
 {
