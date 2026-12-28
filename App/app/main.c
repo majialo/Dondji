@@ -20,6 +20,9 @@
 #include "app/app.h"
 #include "app/chFrScanner.h"
 #include "app/common.h"
+#ifdef ENABLE_DOPPLER
+    #include "app/doppler/doppler_app.h"
+#endif
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
 #endif
@@ -155,6 +158,12 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 
     switch (Key) {
         case KEY_0:
+            #ifdef ENABLE_DOPPLER
+                if (!beep && gScreenToDisplay == DISPLAY_MAIN) {
+                    gDopplerRequested = true;
+                    break;
+                }
+            #endif
             #ifdef ENABLE_FMRADIO
                 ACTION_FM();
             #endif

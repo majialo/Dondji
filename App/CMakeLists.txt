@@ -129,6 +129,9 @@ enable_feature(ENABLE_FMRADIO
     driver/bk1080.c 
     app/fm.c 
 )
+if(ENABLE_FEAT_F4HWN)
+    enable_feature(ENABLE_DOPPLER app/doppler/doppler_app.c)
+endif()
 enable_feature(ENABLE_AIRCOPY
     app/aircopy.c 
     ui/aircopy.c

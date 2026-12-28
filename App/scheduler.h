@@ -18,6 +18,8 @@
 
 #include "py32f0xx.h"
 
+uint32_t SCHEDULER_GetTicks10ms(void);
+
 static void inline SCHEDULER_Enable()
 {
     NVIC_EnableIRQ(SysTick_IRQn);

@@ -41,6 +41,9 @@
 #endif
 
 #include "app/app.h"
+#ifdef ENABLE_DOPPLER
+    #include "app/doppler/doppler_app.h"
+#endif
 #include "app/dtmf.h"
 #include "app/mdc1200.h"
 
@@ -319,6 +322,12 @@ void Main(void)
     #endif
 
     while (true) {
+#ifdef ENABLE_DOPPLER
+        if (gDopplerRequested) {
+            gDopplerRequested = false;
+            APP_RunDoppler();
+        }
+#endif
         APP_Update();
 
         if (gNextTimeslice) {
