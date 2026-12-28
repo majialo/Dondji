@@ -19,6 +19,7 @@ message("Build type: " ${CMAKE_BUILD_TYPE})
 
 # ON by default: UTF-8 Chinese labels (launcher / menu), Lang setting, font path in App/CMakeLists.txt
 option(ENABLE_CHINESE "UTF-8 Chinese menu UI" ON)
+option(ENABLE_CHINESE_ONLY "Fix the UI language to Chinese when ENABLE_CHINESE is on" OFF)
 
 enable_language(C ASM)
 

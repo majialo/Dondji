@@ -698,7 +698,10 @@ static bool MENU_IsMenuInIconGroup(uint8_t menu_number_1based, uint8_t menu_id, 
         in_settings = true;
     }
 
-    if (menu_id == MENU_LANGUAGE ||
+    if (
+#ifndef ENABLE_CHINESE_ONLY
+        menu_id == MENU_LANGUAGE ||
+#endif
         menu_id == MENU_TDR ||
         menu_id == MENU_PONMSG ||
         menu_id == MENU_BOOT_HINT ||
@@ -786,7 +789,9 @@ static uint8_t MENU_GetIconOrderPriority(uint8_t icon_index, uint8_t menu_id)
 
     if (icon_index == 2u)
     {
+#ifndef ENABLE_CHINESE_ONLY
         if (menu_id == MENU_LANGUAGE) return 0u;
+#endif
         if (menu_id == MENU_TDR) return 1u;
         if (menu_id == MENU_PONMSG) return 2u;
         if (menu_id == MENU_BOOT_HINT) return 3u;
@@ -1272,9 +1277,11 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             *pMax = ARRAY_SIZE(gSubMenu_BAT_TXT) - 1;
             break;
 
+#ifndef ENABLE_CHINESE_ONLY
         case MENU_LANGUAGE:
             *pMax = 1;
             break;
+#endif
 
 #ifdef ENABLE_SPECTRUM
         case MENU_SPECTRUM_MODE:
@@ -1710,11 +1717,13 @@ void MENU_AcceptSetting(void)
             gSetting_battery_text = gSubMenuSelection;
             break;
 
+#ifndef ENABLE_CHINESE_ONLY
         case MENU_LANGUAGE:
             gUiLanguage = gSubMenuSelection & 1u;
             SETTINGS_SaveSettings();
             gUpdateDisplay = true;
             return;
+#endif
 
 #ifdef ENABLE_SPECTRUM
         case MENU_SPECTRUM_MODE:
@@ -2336,9 +2345,11 @@ void MENU_ShowCurrentSetting(void)
             gSubMenuSelection = gSetting_battery_text;
             return;
 
+#ifndef ENABLE_CHINESE_ONLY
         case MENU_LANGUAGE:
             gSubMenuSelection = gUiLanguage;
             return;
+#endif
 
 #ifdef ENABLE_SPECTRUM
         case MENU_SPECTRUM_MODE:

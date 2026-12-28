@@ -170,7 +170,7 @@ void Main(void)
 
     // count the number of menu items
     gMenuListCount = 0;
-    while (MenuList[gMenuListCount].name[0] != '\0') {
+    while (MenuList[gMenuListCount].menu_id != MENU_LIST_END) {
         if(!gF_LOCK && MenuList[gMenuListCount].menu_id == FIRST_HIDDEN_MENU_ITEM)
             break;
 

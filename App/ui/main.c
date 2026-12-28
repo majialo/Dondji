@@ -40,6 +40,9 @@
 
 #include "app/chFrScanner.h"
 #include "app/dtmf.h"
+#ifdef ENABLE_FMRADIO
+    #include "app/fm.h"
+#endif
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
 #include "app/yan_id_rf.h"
@@ -116,6 +119,75 @@ const char *VfoStateStr[] = {
        [VFO_STATE_VOLTAGE_HIGH]="VOLT HIGH"
 };
 
+#if defined(ENABLE_FEAT_F4HWN) || defined(ENABLE_FMRADIO)
+static void UI_DisplayMainFrequencySelection(void)
+{
+    char frequency_text[16];
+
+#ifdef ENABLE_FMRADIO
+    if (gScreenToDisplay == DISPLAY_FM) {
+        const bool scanning = gFM_ScanState != FM_SCAN_OFF;
+        const bool scanning_presets = scanning && gFM_AutoScan;
+        const bool selecting_preset = gEeprom.FM_IsMrMode || gAskToSave;
+        const char *input = gInputBoxIndex ? INPUTBOX_GetAscii() : NULL;
+        const unsigned int frequency = gEeprom.FM_FrequencyPlaying;
+        char label[8];
+
+        if (input && !selecting_preset)
+            snprintf(frequency_text, sizeof(frequency_text), "%.3s.%.1s", input, input + 3);
+        else
+            snprintf(frequency_text, sizeof(frequency_text), "%u.%u", frequency / 10u, frequency % 10u);
+
+        snprintf(label, sizeof(label), "FM%u", (unsigned int)gEeprom.FM_Band + 1u);
+        UI_PrintStringSmallNormal(label, 2, 0, 1);
+        UI_PrintStringSmallNormal("MHz", 104, 0, 1);
+
+        if (gAskToSave || scanning_presets || (!scanning && gEeprom.FM_IsMrMode)) {
+            if (input && selecting_preset)
+                snprintf(label, sizeof(label), "CH%.2s", input);
+            else {
+                const unsigned int slot = gAskToSave || scanning_presets ? gFM_ChannelPosition : gEeprom.FM_SelectedChannel;
+                snprintf(label, sizeof(label), "CH%02u", slot + 1u);
+            }
+            UI_PrintStringSmallNormal(label, 98, 0, 6);
+        }
+
+#ifdef ENABLE_CHINESE
+        const bool chinese = gUiLanguage == UI_LANGUAGE_CN;
+#else
+        const bool chinese = false;
+#endif
+        const char *status = NULL;
+        if (gAskToSave)
+            status = chinese ? "保存?" : "SAVE?";
+        else if (gAskToDelete)
+            status = chinese ? "删除?" : "DEL?";
+        else if (scanning)
+            status = scanning_presets ? (chinese ? "自动搜台" : "A-SCAN")
+                                      : (chinese ? "搜台" : "M-SCAN");
+
+        if (status) {
+#ifdef ENABLE_CHINESE
+            if (chinese)
+                UI_PrintStringSmallAtPixel(status, 2, 2, 47, 59, 0);
+            else
+#endif
+                UI_PrintStringSmallNormal(status, 2, 0, 6);
+        }
+    } else
+#endif
+    {
+        const char *input = INPUTBOX_GetAscii();
+        const uint32_t frequency = gEeprom.VfoInfo[gEeprom.TX_VFO].pRX->Frequency;
+        const int mhz_digits = frequency >= _1GHz_in_KHz ? 4 : 3;
+
+        snprintf(frequency_text, sizeof(frequency_text), "%.*s.%.3s", mhz_digits, input, input + mhz_digits);
+    }
+
+    UI_PrintString(frequency_text, 0, LCD_WIDTH, 3, 8);
+}
+#endif
+
 #ifdef ENABLE_FEAT_F4HWN
 /* Dual-VFO main layout (RxMode != MAIN ONLY): display only; no radio logic changes. */
 static bool DualVfoShouldUseLegacyMain(void)
@@ -138,19 +210,6 @@ static bool DualVfoMainFreqEntryScreen(void)
 {
     return gScreenToDisplay == DISPLAY_MAIN && !gAirCopyBootMode && gInputBoxIndex > 0 &&
            IS_FREQ_CHANNEL(gEeprom.ScreenChannel[gEeprom.TX_VFO]);
-}
-
-static void UI_DisplayMain_FreqInputBare(void)
-{
-    char            fs[16];
-    const char *    ascii     = INPUTBOX_GetAscii();
-    const uint32_t  frequency = gEeprom.VfoInfo[gEeprom.TX_VFO].pRX->Frequency;
-    const bool      isGigaF   = frequency >= _1GHz_in_KHz;
-
-    sprintf(fs, "%.*s.%.3s", 3 + (unsigned)isGigaF, ascii, ascii + 3 + (unsigned)isGigaF);
-
-    /* 仅大字频率，水平居中；与旧逻辑相同格式，占 framebuffer 两行 */
-    UI_PrintString(fs, 0, LCD_WIDTH, 3, 8);
 }
 
 static const char *DualVfoPowerWord(uint8_t vfoIdx)
@@ -2513,6 +2572,18 @@ void UI_DisplayMain(void)
         return;
     }
 
+#ifdef ENABLE_FMRADIO
+    if (gScreenToDisplay == DISPLAY_FM) {
+        UI_DisplayMainFrequencySelection();
+#ifdef ENABLE_FEAT_F4HWN
+        if (gEeprom.KEY_LOCK && gKeypadLocked > 0)
+            UI_DisplayUnlockKeyboard(-10);
+#endif
+        ST7565_BlitFullScreen();
+        return;
+    }
+#endif
+
 #ifndef ENABLE_FEAT_F4HWN
     if (gEeprom.KEY_LOCK && gKeypadLocked > 0)
     {   // tell user how to unlock the keyboard
@@ -2529,7 +2600,7 @@ void UI_DisplayMain(void)
 #ifdef ENABLE_FEAT_F4HWN
     if (DualVfoMainFreqEntryScreen() && !(gEeprom.KEY_LOCK && gKeypadLocked > 0))
     {
-        UI_DisplayMain_FreqInputBare();
+        UI_DisplayMainFrequencySelection();
         goto display_main_after_vfo_loop;
     }
 #endif

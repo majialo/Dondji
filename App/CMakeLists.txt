@@ -128,7 +128,6 @@ endif()
 enable_feature(ENABLE_FMRADIO
     driver/bk1080.c 
     app/fm.c 
-    ui/fmradio.c
 )
 enable_feature(ENABLE_AIRCOPY
     app/aircopy.c 
@@ -157,6 +156,9 @@ enable_feature(ENABLE_SPECTRUM
 enable_feature(ENABLE_BIG_FREQ)
 enable_feature(ENABLE_SMALL_BOLD)
 enable_feature(ENABLE_CHINESE)
+if(ENABLE_CHINESE)
+    enable_feature(ENABLE_CHINESE_ONLY)
+endif()
 enable_feature(ENABLE_CUSTOM_MENU_LAYOUT)
 enable_feature(ENABLE_KEEP_MEM_NAME)
 enable_feature(ENABLE_WIDE_RX)

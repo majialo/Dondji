@@ -45,9 +45,13 @@
 #include "settings.h"
 
 typedef struct {
-    const char  name[8];    // up to 7 chars + '\0' (was [7] = max 6 + NUL; longer strings leaked into next item)
+#ifndef ENABLE_CHINESE_ONLY
+    const char  name[8];    // up to 7 chars + '\0'
+#endif
     uint8_t     menu_id;
 } t_menu_item;
+
+#define MENU_LIST_END UINT8_MAX
 
 enum
 {
@@ -258,7 +262,12 @@ extern uint8_t           gSetting_SpectrumDisplayMode;
     extern const char        gSubMenu_SCRAMBLER[11][7];
 #endif
 
-typedef struct {char* name; uint8_t id;} t_sidefunction;
+typedef struct {
+#ifndef ENABLE_CHINESE_ONLY
+    const char *name;
+#endif
+    uint8_t id;
+} t_sidefunction;
 extern const uint8_t         gSubMenu_SIDEFUNCTIONS_size;
 extern const t_sidefunction gSubMenu_SIDEFUNCTIONS[];
                          

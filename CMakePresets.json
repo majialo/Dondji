@@ -194,6 +194,7 @@
                 "ENABLE_FEAT_F4HWN_AUDIO": true,
                 "ENABLE_FEAT_F4HWN_AUDIO_SCOPE": false,
                 "ENABLE_SMALL_BOLD": false,
+                "ENABLE_CHINESE_ONLY": true,
                 "EDITION_STRING": "Fusion",
                 "TARGET": "Dondji.fusion"
             }

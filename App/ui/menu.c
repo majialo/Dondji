@@ -68,7 +68,11 @@
 
 #ifdef ENABLE_CHINESE
 #include "menu_sub_values_cn.h"
+#ifdef ENABLE_CHINESE_ONLY
+#define SUBV(en, cn) (cn)
+#else
 #define SUBV(en, cn) ((gUiLanguage == UI_LANGUAGE_CN) ? (const char *)(cn) : (const char *)(en))
+#endif
 #else
 #define SUBV(en, cn) (en)
 #endif
@@ -363,169 +367,177 @@ static void UI_MENU_FormatBuildDateSlash(char *date_output, const size_t output_
 }
 #endif
 
+#ifdef ENABLE_CHINESE_ONLY
+#define MENU_ENTRY(label, id) { (id) }
+#else
+#define MENU_ENTRY(label, id) { label, (id) }
+#endif
+
 const t_menu_item MenuList[] =
 {
 //   text,          menu ID
-    {"Step",        MENU_STEP          },
-    {"Power",       MENU_TXP           }, // was "TXP"
-    {"RxDCS",       MENU_R_DCS         }, // was "R_DCS"
-    {"RxCTCS",      MENU_R_CTCS        }, // was "R_CTCS"
-    {"TxDCS",       MENU_T_DCS         }, // was "T_DCS"
-    {"TxCTCS",      MENU_T_CTCS        }, // was "T_CTCS"
-    {"TxODir",      MENU_SFT_D         }, // was "SFT_D"
-    {"TxOffs",      MENU_OFFSET        }, // was "OFFSET"
-    {"W/N",         MENU_W_N           },
+    MENU_ENTRY("Step", MENU_STEP),
+    MENU_ENTRY("Power", MENU_TXP), // was "TXP"
+    MENU_ENTRY("RxDCS", MENU_R_DCS), // was "R_DCS"
+    MENU_ENTRY("RxCTCS", MENU_R_CTCS), // was "R_CTCS"
+    MENU_ENTRY("TxDCS", MENU_T_DCS), // was "T_DCS"
+    MENU_ENTRY("TxCTCS", MENU_T_CTCS), // was "T_CTCS"
+    MENU_ENTRY("TxODir", MENU_SFT_D), // was "SFT_D"
+    MENU_ENTRY("TxOffs", MENU_OFFSET), // was "OFFSET"
+    MENU_ENTRY("W/N", MENU_W_N),
 #ifndef ENABLE_FEAT_F4HWN
-    {"Scramb",      MENU_SCR           }, // was "SCR"
+    MENU_ENTRY("Scramb", MENU_SCR), // was "SCR"
 #endif
-    {"BusyCL",      MENU_BCL           }, // was "BCL"
-    {"Compnd",      MENU_COMPAND       },
-    {"Mode",        MENU_AM            }, // was "AM"
+    MENU_ENTRY("BusyCL", MENU_BCL), // was "BCL"
+    MENU_ENTRY("Compnd", MENU_COMPAND),
+    MENU_ENTRY("Mode", MENU_AM), // was "AM"
 #ifdef ENABLE_FEAT_F4HWN
-    {"TXLock",      MENU_TX_LOCK       }, 
+    MENU_ENTRY("TXLock", MENU_TX_LOCK),
 #endif
-    {"ChList",      MENU_LIST_CH       },
-    {"ChSave",      MENU_MEM_CH        }, // was "MEM-CH"
-    {"ChDele",      MENU_DEL_CH        }, // was "DEL-CH"
-    {"ChName",      MENU_MEM_NAME      },
-    {"ChDisp",      MENU_MDF           }, // was "MDF"
+    MENU_ENTRY("ChList", MENU_LIST_CH),
+    MENU_ENTRY("ChSave", MENU_MEM_CH), // was "MEM-CH"
+    MENU_ENTRY("ChDele", MENU_DEL_CH), // was "DEL-CH"
+    MENU_ENTRY("ChName", MENU_MEM_NAME),
+    MENU_ENTRY("ChDisp", MENU_MDF), // was "MDF"
 
-    {"ScList",       MENU_S_LIST       },
-    {"ScPri",        MENU_S_PRI        },
-    {"PriCh1",       MENU_S_PRI_CH_1   },
-    {"PriCh2",       MENU_S_PRI_CH_2   },
-    {"ScnRev",      MENU_SC_REV        },
+    MENU_ENTRY("ScList", MENU_S_LIST),
+    MENU_ENTRY("ScPri", MENU_S_PRI),
+    MENU_ENTRY("PriCh1", MENU_S_PRI_CH_1),
+    MENU_ENTRY("PriCh2", MENU_S_PRI_CH_2),
+    MENU_ENTRY("ScnRev", MENU_SC_REV),
 #ifndef ENABLE_FEAT_F4HWN
     #ifdef ENABLE_NOAA
-        {"NOAA-S",      MENU_NOAA_S    },
+        MENU_ENTRY("NOAA-S", MENU_NOAA_S),
     #endif
 #endif
-    {"Sql",         MENU_SQL           },
-    {"F1Shrt",      MENU_F1SHRT        },
-    {"F1Long",      MENU_F1LONG        },
-    {"F2Shrt",      MENU_F2SHRT        },
-    {"F2Long",      MENU_F2LONG        },
-    {"M Long",      MENU_MLONG         },
+    MENU_ENTRY("Sql", MENU_SQL),
+    MENU_ENTRY("F1Shrt", MENU_F1SHRT),
+    MENU_ENTRY("F1Long", MENU_F1LONG),
+    MENU_ENTRY("F2Shrt", MENU_F2SHRT),
+    MENU_ENTRY("F2Long", MENU_F2LONG),
+    MENU_ENTRY("M Long", MENU_MLONG),
 
-    {"KeyLck",      MENU_AUTOLK        }, // was "AUTOLk"
+    MENU_ENTRY("KeyLck", MENU_AUTOLK), // was "AUTOLk"
 #ifdef ENABLE_FEAT_F4HWN
-    {"SetLck",      MENU_SET_LCK       },
+    MENU_ENTRY("SetLck", MENU_SET_LCK),
 #endif
-    {"Lang",        MENU_LANGUAGE      },
-    {"RxMode",      MENU_TDR           },
-    {"TxTOut",      MENU_TOT           }, // was "TOT"
-    {"BatSav",      MENU_SAVE          }, // was "SAVE"
-    {"BatTxt",      MENU_BAT_TXT       },
-    {"Mic",         MENU_MIC           },
-    {"POnMsg",      MENU_PONMSG        },
-    {"BootHnt",     MENU_BOOT_HINT     },
-    {"BootSnd",     MENU_BOOT_SOUND    },
-    {"Airplt",      MENU_BREATH}, /* 飞机灯 */
-    {"BLTime",      MENU_ABR           }, // was "ABR"
-    {"BLMin",       MENU_ABR_MIN       },
-    {"BLMax",       MENU_ABR_MAX       },
-    {"BLTxRx",      MENU_ABR_ON_TX_RX  },
-    {"Beep",        MENU_BEEP          },
+#ifndef ENABLE_CHINESE_ONLY
+    MENU_ENTRY("Lang", MENU_LANGUAGE),
+#endif
+    MENU_ENTRY("RxMode", MENU_TDR),
+    MENU_ENTRY("TxTOut", MENU_TOT), // was "TOT"
+    MENU_ENTRY("BatSav", MENU_SAVE), // was "SAVE"
+    MENU_ENTRY("BatTxt", MENU_BAT_TXT),
+    MENU_ENTRY("Mic", MENU_MIC),
+    MENU_ENTRY("POnMsg", MENU_PONMSG),
+    MENU_ENTRY("BootHnt", MENU_BOOT_HINT),
+    MENU_ENTRY("BootSnd", MENU_BOOT_SOUND),
+    MENU_ENTRY("Airplt", MENU_BREATH), /* 飞机灯 */
+    MENU_ENTRY("BLTime", MENU_ABR), // was "ABR"
+    MENU_ENTRY("BLMin", MENU_ABR_MIN),
+    MENU_ENTRY("BLMax", MENU_ABR_MAX),
+    MENU_ENTRY("BLTxRx", MENU_ABR_ON_TX_RX),
+    MENU_ENTRY("Beep", MENU_BEEP),
 #ifdef ENABLE_VOICE
-    {"Voice",       MENU_VOICE         },
+    MENU_ENTRY("Voice", MENU_VOICE),
 #endif
-    {"Roger",       MENU_ROGER         },
-    {"MDC ID",      MENU_MDC_ID        },
-    {"Yan ID",      MENU_YAN_ID        },
-    {"Yan Rx",      MENU_YAN_ID_RX     },
-    {"MDC Rx",      MENU_MDC_ID_RX     },
-    {"STE",         MENU_STE           },
-    {"RP STE",      MENU_RP_STE        },
-    {"1 Call",      MENU_1_CALL        },
+    MENU_ENTRY("Roger", MENU_ROGER),
+    MENU_ENTRY("MDC ID", MENU_MDC_ID),
+    MENU_ENTRY("Yan ID", MENU_YAN_ID),
+    MENU_ENTRY("Yan Rx", MENU_YAN_ID_RX),
+    MENU_ENTRY("MDC Rx", MENU_MDC_ID_RX),
+    MENU_ENTRY("STE", MENU_STE),
+    MENU_ENTRY("RP STE", MENU_RP_STE),
+    MENU_ENTRY("1 Call", MENU_1_CALL),
 #ifdef ENABLE_ALARM
-    {"AlarmT",      MENU_AL_MOD        },
+    MENU_ENTRY("AlarmT", MENU_AL_MOD),
 #endif
 #ifdef ENABLE_DTMF_CALLING
-    {"ANI ID",      MENU_ANI_ID        },
+    MENU_ENTRY("ANI ID", MENU_ANI_ID),
 #endif
-    {"UPCode",      MENU_UPCODE        },
-    {"DWCode",      MENU_DWCODE        },
-    {"PTT ID",      MENU_PTT_ID        },
-    {"D ST",        MENU_D_ST          },
+    MENU_ENTRY("UPCode", MENU_UPCODE),
+    MENU_ENTRY("DWCode", MENU_DWCODE),
+    MENU_ENTRY("PTT ID", MENU_PTT_ID),
+    MENU_ENTRY("D ST", MENU_D_ST),
 #ifdef ENABLE_DTMF_CALLING
-    {"D Resp",      MENU_D_RSP         },
-    {"D Hold",      MENU_D_HOLD        },
+    MENU_ENTRY("D Resp", MENU_D_RSP),
+    MENU_ENTRY("D Hold", MENU_D_HOLD),
 #endif
-    {"D Prel",      MENU_D_PRE         },
+    MENU_ENTRY("D Prel", MENU_D_PRE),
 #ifdef ENABLE_DTMF_CALLING
-    {"D Decd",      MENU_D_DCD         },
-    {"D List",      MENU_D_LIST        },
+    MENU_ENTRY("D Decd", MENU_D_DCD),
+    MENU_ENTRY("D List", MENU_D_LIST),
 #endif
-    {"D Live",      MENU_D_LIVE_DEC    }, // live DTMF decoder
+    MENU_ENTRY("D Live", MENU_D_LIVE_DEC), // live DTMF decoder
 #ifndef ENABLE_FEAT_F4HWN
     #ifdef ENABLE_AM_FIX
-        {"AM Fix",      MENU_AM_FIX        },
+        MENU_ENTRY("AM Fix", MENU_AM_FIX),
     #endif
 #endif
-    {"VOX",         MENU_VOX           },
+    MENU_ENTRY("VOX", MENU_VOX),
 #ifdef ENABLE_FEAT_F4HWN
-    {"SysInf",      MENU_VOL           }, // was "VOL"
+    MENU_ENTRY("SysInf", MENU_VOL), // was "VOL"
 #else
-    {"BatVol",      MENU_VOL           }, // was "VOL"
+    MENU_ENTRY("BatVol", MENU_VOL), // was "VOL"
 #endif
 #ifndef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_AUDIO_BAR
-    {"MicBar",      MENU_MIC_BAR       },
+    MENU_ENTRY("MicBar", MENU_MIC_BAR),
 #endif
 #endif
 #ifdef ENABLE_FEAT_F4HWN
-    {"SetPwr",      MENU_SET_PWR       },
+    MENU_ENTRY("SetPwr", MENU_SET_PWR),
     // SetPTT/SetTOT/SetEOT/SetInv are forced off on load/save — omit dead menu entries
 #ifdef ENABLE_FEAT_F4HWN_CTR
-    {"SetCtr",      MENU_SET_CTR       },
+    MENU_ENTRY("SetCtr", MENU_SET_CTR),
 #endif
 #ifdef ENABLE_FEAT_F4HWN_AUDIO    
-    {"SetRxA",      MENU_SET_AUD       },
+    MENU_ENTRY("SetRxA", MENU_SET_AUD),
 #endif
-    {"SetTmr",      MENU_SET_TMR       },
+    MENU_ENTRY("SetTmr", MENU_SET_TMR),
 #ifdef ENABLE_FEAT_F4HWN_SLEEP
-    {"SetOff",       MENU_SET_OFF      },
+    MENU_ENTRY("SetOff", MENU_SET_OFF),
 #endif
 #ifdef ENABLE_FEAT_F4HWN_NARROWER
-    {"SetNFM",      MENU_SET_NFM       },
+    MENU_ENTRY("SetNFM", MENU_SET_NFM),
 #endif
 #ifdef ENABLE_FEAT_F4HWN_VOL
-    {"SetVol",      MENU_SET_VOL       },
+    MENU_ENTRY("SetVol", MENU_SET_VOL),
 #endif
 #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
-    {"SetKey",      MENU_SET_KEY       },
+    MENU_ENTRY("SetKey", MENU_SET_KEY),
 #endif
 #ifdef ENABLE_NOAA
-    {"SetNWR",      MENU_NOAA_S    },
+    MENU_ENTRY("SetNWR", MENU_NOAA_S),
 #endif
 #ifdef ENABLE_AUDIO_BAR
-    {"MicBar",      MENU_MIC_BAR       },
+    MENU_ENTRY("MicBar", MENU_MIC_BAR),
 #endif
 #endif
 #ifdef ENABLE_SPECTRUM
-    {"SpDisp",      MENU_SPECTRUM_MODE },
+    MENU_ENTRY("SpDisp", MENU_SPECTRUM_MODE),
 #endif
     // hidden menu items from here on
     // enabled if pressing both the PTT and upper side button at power-on
-    {"F Lock",      MENU_F_LOCK        },
+    MENU_ENTRY("F Lock", MENU_F_LOCK),
 #ifndef ENABLE_FEAT_F4HWN
-    {"Tx 200",      MENU_200TX         }, // was "200TX"
-    {"Tx 350",      MENU_350TX         }, // was "350TX"
-    {"Tx 500",      MENU_500TX         }, // was "500TX"
+    MENU_ENTRY("Tx 200", MENU_200TX), // was "200TX"
+    MENU_ENTRY("Tx 350", MENU_350TX), // was "350TX"
+    MENU_ENTRY("Tx 500", MENU_500TX), // was "500TX"
 #endif
-    {"350 En",      MENU_350EN         }, // was "350EN"
+    MENU_ENTRY("350 En", MENU_350EN), // was "350EN"
 #ifndef ENABLE_FEAT_F4HWN
-    {"ScraEn",      MENU_SCREN         }, // was "SCREN"
+    MENU_ENTRY("ScraEn", MENU_SCREN), // was "SCREN"
 #endif
 #ifdef ENABLE_F_CAL_MENU
-    {"FrCali",      MENU_F_CALI        }, // reference xtal calibration
+    MENU_ENTRY("FrCali", MENU_F_CALI), // reference xtal calibration
 #endif
-    {"BatCal",      MENU_BATCAL        }, // battery voltage calibration
-    {"BatTyp",      MENU_BATTYP        }, // battery type 1600/2200mAh
-    {"SetNav",      MENU_SET_NAV       }, // set navigation (LEFT / RIGHT or UP / DOWN)
-    {"Reset",       MENU_RESET         }, // might be better to move this to the hidden menu items ?
+    MENU_ENTRY("BatCal", MENU_BATCAL), // battery voltage calibration
+    MENU_ENTRY("BatTyp", MENU_BATTYP), // battery type 1600/2200mAh
+    MENU_ENTRY("SetNav", MENU_SET_NAV), // set navigation (LEFT / RIGHT or UP / DOWN)
+    MENU_ENTRY("Reset", MENU_RESET), // might be better to move this to the hidden menu items ?
 
-    {"",                              0xff               }  // end of list - DO NOT delete or move this this
+    MENU_ENTRY("", MENU_LIST_END)
 };
 
 const uint8_t FIRST_HIDDEN_MENU_ITEM = MENU_F_LOCK;
@@ -805,51 +817,53 @@ const char gSubMenu_SCRAMBLER[][7] =
 
 const t_sidefunction gSubMenu_SIDEFUNCTIONS[] =
 {
-    {"NONE",            ACTION_OPT_NONE},
+    MENU_ENTRY("NONE", ACTION_OPT_NONE),
 #ifdef ENABLE_FLASHLIGHT
-    {"FLASH\nLIGHT",    ACTION_OPT_FLASHLIGHT},
+    MENU_ENTRY("FLASH\nLIGHT", ACTION_OPT_FLASHLIGHT),
 #endif
-    {"POWER",           ACTION_OPT_POWER},
-    {"MONITOR",         ACTION_OPT_MONITOR},
-    {"SCAN",            ACTION_OPT_SCAN},
+    MENU_ENTRY("POWER", ACTION_OPT_POWER),
+    MENU_ENTRY("MONITOR", ACTION_OPT_MONITOR),
+    MENU_ENTRY("SCAN", ACTION_OPT_SCAN),
 #ifdef ENABLE_VOX
-    {"VOX",             ACTION_OPT_VOX},
+    MENU_ENTRY("VOX", ACTION_OPT_VOX),
 #endif
 #ifdef ENABLE_ALARM
-    {"ALARM",           ACTION_OPT_ALARM},
+    MENU_ENTRY("ALARM", ACTION_OPT_ALARM),
 #endif
 #ifdef ENABLE_FMRADIO
-    {"FM RADIO",        ACTION_OPT_FM},
+    MENU_ENTRY("FM RADIO", ACTION_OPT_FM),
 #endif
 #ifdef ENABLE_TX1750
-    {"1750Hz",          ACTION_OPT_1750},
+    MENU_ENTRY("1750Hz", ACTION_OPT_1750),
 #endif
 #ifdef ENABLE_REGA
-    {"REGA\nALARM",     ACTION_OPT_REGA_ALARM},
-    {"REGA\nTEST",      ACTION_OPT_REGA_TEST},
+    MENU_ENTRY("REGA\nALARM", ACTION_OPT_REGA_ALARM),
+    MENU_ENTRY("REGA\nTEST", ACTION_OPT_REGA_TEST),
 #endif
-    {"LOCK\nKEYPAD",    ACTION_OPT_KEYLOCK},
-    {"VFO A\nVFO B",    ACTION_OPT_A_B},
-    {"VFO\nMEM",        ACTION_OPT_VFO_MR},
-    {"MODE",            ACTION_OPT_SWITCH_DEMODUL},
+    MENU_ENTRY("LOCK\nKEYPAD", ACTION_OPT_KEYLOCK),
+    MENU_ENTRY("VFO A\nVFO B", ACTION_OPT_A_B),
+    MENU_ENTRY("VFO\nMEM", ACTION_OPT_VFO_MR),
+    MENU_ENTRY("MODE", ACTION_OPT_SWITCH_DEMODUL),
 #ifdef ENABLE_BLMIN_TMP_OFF
-    {"BLMIN\nTMP OFF",  ACTION_OPT_BLMIN_TMP_OFF},      //BackLight Minimum Temporay OFF
+    MENU_ENTRY("BLMIN\nTMP OFF", ACTION_OPT_BLMIN_TMP_OFF),      //BackLight Minimum Temporay OFF
 #endif
 #ifdef ENABLE_FEAT_F4HWN
-    {"RX MODE",         ACTION_OPT_RXMODE},
-    {"MAIN ONLY",       ACTION_OPT_MAINONLY},
-    {"PTT",             ACTION_OPT_PTT},
-    {"WIDE\nNARROW",    ACTION_OPT_WN},
-    {"MUTE",            ACTION_OPT_MUTE},
+    MENU_ENTRY("RX MODE", ACTION_OPT_RXMODE),
+    MENU_ENTRY("MAIN ONLY", ACTION_OPT_MAINONLY),
+    MENU_ENTRY("PTT", ACTION_OPT_PTT),
+    MENU_ENTRY("WIDE\nNARROW", ACTION_OPT_WN),
+    MENU_ENTRY("MUTE", ACTION_OPT_MUTE),
     #ifdef ENABLE_FEAT_F4HWN_AUDIO
-        {"RxA",            ACTION_OPT_RXA},
+        MENU_ENTRY("RxA", ACTION_OPT_RXA),
     #endif
     #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
-        {"POWER\nHIGH",    ACTION_OPT_POWER_HIGH},
-        {"REMOVE\nOFFSET",  ACTION_OPT_REMOVE_OFFSET},
+        MENU_ENTRY("POWER\nHIGH", ACTION_OPT_POWER_HIGH),
+        MENU_ENTRY("REMOVE\nOFFSET", ACTION_OPT_REMOVE_OFFSET),
     #endif
 #endif
 };
+
+#undef MENU_ENTRY
 
 const uint8_t gSubMenu_SIDEFUNCTIONS_size = ARRAY_SIZE(gSubMenu_SIDEFUNCTIONS);
 
@@ -2378,9 +2392,11 @@ void UI_DisplayMenu(void)
             strcpy(String, SUBV(gSubMenu_BAT_TXT[gSubMenuSelection], gSubMenu_BAT_TXT_CN[gSubMenuSelection]));
             break;
 
+#ifndef ENABLE_CHINESE_ONLY
         case MENU_LANGUAGE:
             strcpy(String, gSubMenu_LANGUAGE[gSubMenuSelection]);
             break;
+#endif
 
 #ifdef ENABLE_SPECTRUM
         case MENU_SPECTRUM_MODE:

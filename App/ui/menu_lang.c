@@ -9,8 +9,10 @@ const char *UI_MENU_GetMenuTitle(const t_menu_item *item)
 {
     if (item == NULL)
         return "";
+#ifndef ENABLE_CHINESE_ONLY
     if (gUiLanguage != UI_LANGUAGE_CN)
         return item->name;
+#endif
 
     switch (item->menu_id)
     {
@@ -53,7 +55,9 @@ const char *UI_MENU_GetMenuTitle(const t_menu_item *item)
     case MENU_F2LONG:       return "\xe4\xbe\xa7\xe9\x94\xae""2\xe9\x95\xbf\xe6\x8c\x89";
     case MENU_MLONG:        return "MENU长按";
     case MENU_AUTOLK:       return "\xe8\x87\xaa\xe5\x8a\xa8\xe9\x94\x81\xe9\x94\xae";
+#ifndef ENABLE_CHINESE_ONLY
     case MENU_LANGUAGE:     return "\xe6\x98\xbe\xe7\xa4\xba\xe8\xaf\xad\xe8\xa8\x80";
+#endif
     case MENU_TOT:          return "\xe5\x8f\x91\xe5\xb0\x84\xe9\x99\x90\xe6\x97\xb6";
     case MENU_SAVE:         return "省电模式";
     case MENU_BAT_TXT:      return "\xe7\x94\xb5\xe6\xb1\xa0\xe6\x98\xbe\xe7\xa4\xba";
@@ -168,6 +172,10 @@ const char *UI_MENU_GetMenuTitle(const t_menu_item *item)
     case MENU_MIC_BAR:      return "\xe5\x8f\x91\xe5\xb0\x84\xe6\x8f\x90\xe7\xa4\xba"; /* 发射提示 */
 #endif
     default:
+#ifdef ENABLE_CHINESE_ONLY
+        return "";
+#else
         return item->name;
+#endif
     }
 }

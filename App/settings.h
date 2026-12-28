@@ -319,7 +319,11 @@ typedef struct {
 
 extern EEPROM_Config_t gEeprom;
 
+#ifdef ENABLE_CHINESE_ONLY
+#define gUiLanguage UI_LANGUAGE_CN
+#else
 extern uint8_t gUiLanguage;
+#endif
 
 void     SETTINGS_InitEEPROM(void);
 void     SETTINGS_LoadCalibration(void);

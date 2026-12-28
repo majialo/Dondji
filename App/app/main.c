@@ -240,6 +240,13 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_3:
+            #ifdef ENABLE_FMRADIO
+                // Hold 3 in the main VFO frequency view to select FM. F+3 still toggles VFO/MR.
+                if (beep && IS_FREQ_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
+                    ACTION_FM();
+                    break;
+                }
+            #endif
             #ifdef ENABLE_FEAT_F4HWN
                 gVfoConfigureMode     = VFO_CONFIGURE;
             #endif

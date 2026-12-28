@@ -36,7 +36,9 @@
 
 EEPROM_Config_t gEeprom = { 0 };
 
+#ifndef ENABLE_CHINESE_ONLY
 uint8_t gUiLanguage = UI_LANGUAGE_EN;
+#endif
 
 #ifdef ENABLE_CHINESE
 static void SETTINGS_MigrateLegacyCnChannelNamesToUnified(void);
@@ -285,7 +287,9 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     {
         uint8_t langHint[2] = { 0, 0 };
         PY25Q16_ReadBuffer(0x00A170, langHint, sizeof(langHint));
+#ifndef ENABLE_CHINESE_ONLY
         gUiLanguage = (langHint[0] < 2) ? langHint[0] : UI_LANGUAGE_EN;
+#endif
         gSetting_boot_hint = (langHint[1] < 3) ? langHint[1] : 2;
     }
     {
