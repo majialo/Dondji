@@ -158,28 +158,7 @@ const char gSubMenu_SCRAMBLER_CN[][7] = {
 };
 #endif
 
-const char gSubMenu_TXP_CN[][6] = {
-    "\xe7\x94\xa8\xe6\x88\xb7",
-    "LOW 1",
-    "LOW 2",
-    "LOW 3",
-    "LOW 4",
-    "LOW 5",
-    "MID",
-    "HIGH",
-};
-
 #ifdef ENABLE_FEAT_F4HWN
-const char gSubMenu_SET_PWR_CN[][6] = {
-    "< 20m",
-    "125m",
-    "250m",
-    "500m",
-    "1",
-    "2",
-    "5",
-};
-
 const char gSubMenu_SET_LCK_CN[][12] = {
     "\xe4\xbb\x85\xe9\x94\xae\xe7\x9b\x98",
     "\xe9\x94\xae\xe7\x9b\x98+PTT",

@@ -486,7 +486,6 @@ const t_menu_item MenuList[] =
 #endif
 #endif
 #ifdef ENABLE_FEAT_F4HWN
-    MENU_ENTRY("SetPwr", MENU_SET_PWR),
     // SetPTT/SetTOT/SetEOT/SetInv are forced off on load/save — omit dead menu entries
 #ifdef ENABLE_FEAT_F4HWN_CTR
     MENU_ENTRY("SetCtr", MENU_SET_CTR),
@@ -542,16 +541,9 @@ const t_menu_item MenuList[] =
 
 const uint8_t FIRST_HIDDEN_MENU_ITEM = MENU_F_LOCK;
 
-const char gSubMenu_TXP[][6] =
+const char gOutputPowerLabels[OUTPUT_POWER_LEVEL_COUNT][4] =
 {
-    "USER",
-    "LOW 1",
-    "LOW 2",
-    "LOW 3",
-    "LOW 4",
-    "LOW 5",
-    "MID",
-    "HIGH"
+    "HmL", "HmM", "HmH", "L", "M", "H"
 };
 
 const char gSubMenu_SFT_D[][4] =
@@ -754,17 +746,6 @@ const char gSubMenu_SCRAMBLER[][7] =
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    const char gSubMenu_SET_PWR[][6] =
-    {
-        "< 20m",
-        "125m",
-        "250m",
-        "500m",
-        "1",
-        "2",
-        "5"
-    };
-
     const char gSubMenu_SET_LCK[][9] =
     {
         "KEYS",
@@ -1742,125 +1723,19 @@ void UI_DisplayMenu(void)
         }
 
         case MENU_TXP:
-            if(gSubMenuSelection == 0)
-            {
 #ifdef ENABLE_FEAT_F4HWN
-                {
-                    const unsigned int n = ARRAY_SIZE(gSubMenu_SET_PWR);
-                    const uint8_t      sp =
-                        (gSetting_set_pwr < n) ? gSetting_set_pwr : (uint8_t)(n - 1u);
-                    const char * const tier = SUBV(gSubMenu_TXP[sp + 1], gSubMenu_TXP_CN[sp + 1]);
-                    char               pwrbuf[20];
-                    sprintf(pwrbuf, "%sW", SUBV(gSubMenu_SET_PWR[sp], gSubMenu_SET_PWR_CN[sp]));
-#ifdef ENABLE_CHINESE
-                    /* 左「用」竖排居中；右为完整两档：档名（LOW1…）+ 功率，行间 2px */
-                    strcpy(String, "");
-                    already_printed                        = true;
-                    {
-                        unsigned int sub_val_x1 = menu_value_x1;
-                        unsigned int sub_val_x2 = menu_item_x2;
-                        /* Unified view: CN edit mode needs extra left offset for arrow space */
-                        if (gUiLanguage == UI_LANGUAGE_CN && gIsInSubMenu)
-                            sub_val_x1 = menu_value_x1 + 8u;
-
-                        unsigned int y_line = 2u - 1u;
-                        /* Unified view: always full-width layout offset */
-                        if (UI_MENU_GetCurrentMenuId() != MENU_VOL)
-                            y_line += 2u;
-                        uint8_t yp_tier = (uint8_t)(y_line * 8u);
-                        const uint8_t h_tier = VOL_line_band_height(tier);
-                        const uint8_t yp_pwr = SF_after_2px(yp_tier, h_tier);
-                        const uint8_t h_pwr  = VOL_line_band_height(pwrbuf);
-                        const uint8_t blk_h  = (uint8_t)((unsigned)h_tier + 2u + (unsigned)h_pwr);
-                        /* 「用/Use」+ 4px + 档名/功率 视为一块，在右栏内整体居中；值两行共用左缘，紧贴间隙 */
-                        {
-                            const unsigned gap_px  = 4u;
-                            const size_t   w_tier  = UI_SmallStringPixelWidth(tier);
-                            const size_t   w_pwr   = UI_SmallStringPixelWidth(pwrbuf);
-                            const unsigned value_w = (unsigned)((w_tier > w_pwr) ? w_tier : w_pwr);
-                            const unsigned avail   = (unsigned)(sub_val_x2 - sub_val_x1);
-                            unsigned       block_w;
-                            unsigned       block_x0 = (unsigned)sub_val_x1;
-
-                            if (gUiLanguage == UI_LANGUAGE_CN)
-                            {
-                                const unsigned label_w = 12u;
-                                block_w = label_w + gap_px + value_w;
-                                if (avail > block_w)
-                                    block_x0 = (unsigned)sub_val_x1 + (avail - block_w) / 2u;
-                                {
-                                    const uint8_t x_label = (uint8_t)block_x0;
-                                    const uint8_t x_val = (uint8_t)(block_x0 + label_w + gap_px);
-                                    UI_PrintStringSmallAtPixel("\xe7\x94\xa8",
-                                                               x_label,
-                                                               (uint8_t)(x_label + 11u),
-                                                               yp_tier,
-                                                               (uint8_t)((unsigned)yp_tier + (unsigned)blk_h - 1u),
-                                                               3u);
-                                    UI_PrintStringSmallAtPixel(tier,
-                                                               x_val,
-                                                               x_val,
-                                                               yp_tier,
-                                                               (uint8_t)((unsigned)yp_tier + (unsigned)h_tier + 1u),
-                                                               0u);
-                                    UI_PrintStringSmallAtPixel(pwrbuf,
-                                                               x_val,
-                                                               x_val,
-                                                               yp_pwr,
-                                                               (uint8_t)((unsigned)yp_pwr + (unsigned)h_pwr + 1u),
-                                                               0u);
-                                }
-                            }
-                            else
-                            {
-                                const unsigned label_w = 18u;
-                                block_w = label_w + gap_px + value_w;
-                                if (avail > block_w)
-                                    block_x0 = (unsigned)sub_val_x1 + (avail - block_w) / 2u;
-                                {
-                                    const uint8_t x_label = (uint8_t)block_x0;
-                                    const uint8_t x_val = (uint8_t)(block_x0 + label_w + gap_px);
-                                    UI_PrintStringSmallAtPixel("Use",
-                                                               x_label,
-                                                               (uint8_t)(x_label + 17u),
-                                                               yp_tier,
-                                                               (uint8_t)((unsigned)yp_tier + (unsigned)blk_h - 1u),
-                                                               0u);
-                                    UI_PrintStringSmallAtPixel(tier,
-                                                               x_val,
-                                                               x_val,
-                                                               yp_tier,
-                                                               (uint8_t)((unsigned)yp_tier + (unsigned)h_tier + 1u),
-                                                               0u);
-                                    UI_PrintStringSmallAtPixel(pwrbuf,
-                                                               x_val,
-                                                               x_val,
-                                                               yp_pwr,
-                                                               (uint8_t)((unsigned)yp_pwr + (unsigned)h_pwr + 1u),
-                                                               0u);
-                                }
-                            }
-                        }
-                    }
-#else
-                    sprintf(String, "%s\n%sW", tier, pwrbuf);
-#endif
-                }
-#else
-                strcpy(String, SUBV(gSubMenu_TXP[gSubMenuSelection], gSubMenu_TXP_CN[gSubMenuSelection]));
-#endif
-            }
-            else
+        {
+            static const char powerWatts[OUTPUT_POWER_LEVEL_COUNT][7] =
             {
-#ifdef ENABLE_FEAT_F4HWN
-                sprintf(String, "%s\n%sW",
-                        SUBV(gSubMenu_TXP[gSubMenuSelection], gSubMenu_TXP_CN[gSubMenuSelection]),
-                        SUBV(gSubMenu_SET_PWR[gSubMenuSelection - 1], gSubMenu_SET_PWR_CN[gSubMenuSelection - 1]));
-#else
-                strcpy(String, SUBV(gSubMenu_TXP[gSubMenuSelection], gSubMenu_TXP_CN[gSubMenuSelection]));
-#endif
-            }
+                "< 20mW", "125mW", "500mW", "1W", "2W", "5W"
+            };
+            sprintf(String, "%s\n%s", gOutputPowerLabels[gSubMenuSelection], powerWatts[gSubMenuSelection]);
             break;
+        }
+#else
+            strcpy(String, gOutputPowerLabels[gSubMenuSelection]);
+            break;
+#endif
 
         case MENU_R_DCS:
         case MENU_T_DCS:
@@ -2991,12 +2866,6 @@ void UI_DisplayMenu(void)
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-        case MENU_SET_PWR:
-            sprintf(String, "%s\n%sW",
-                    SUBV(gSubMenu_TXP[gSubMenuSelection + 1], gSubMenu_TXP_CN[gSubMenuSelection + 1]),
-                    SUBV(gSubMenu_SET_PWR[gSubMenuSelection], gSubMenu_SET_PWR_CN[gSubMenuSelection]));
-            break;
-
 #ifdef ENABLE_FEAT_F4HWN_CTR
         case MENU_SET_CTR:
             sprintf(String, "%d", gSubMenuSelection);
@@ -3170,8 +3039,6 @@ void UI_DisplayMenu(void)
                 {
                     submenu_value_y_offset_px = UI_MENU_GetToneValueYOffsetPx(gIsInSubMenu);
                 }
-                /* Unified view: no extra y-offset needed for TXP/SET_PWR in browse mode,
-                   same Level-3 style positioning as edit mode */
 #ifdef ENABLE_CHINESE
                 if (gUiLanguage == UI_LANGUAGE_CN && gIsInSubMenu)
                     sub_val_x1 = menu_value_x1 + 8u;

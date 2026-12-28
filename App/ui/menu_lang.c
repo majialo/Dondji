@@ -117,7 +117,6 @@ const char *UI_MENU_GetMenuTitle(const t_menu_item *item)
     case MENU_TDR:          return "\xe6\x8e\xa5\xe6\x94\xb6\xe6\xa8\xa1\xe5\xbc\x8f-\xe8\xae\xbe\xe4\xb8\xbb\xe9\xa1\xb5"; /* 接收模式-设主页 */
     case MENU_SQL:          return "\xe9\x9d\x99\xe5\x99\xaa";
 #ifdef ENABLE_FEAT_F4HWN
-    case MENU_SET_PWR:      return "\xe8\xae\xbe\xe7\xbd\xae\xe5\x8a\x9f\xe7\x8e\x87";
     case MENU_SET_PTT:      return "\xe8\xae\xbe\xe7\xbd\xae""PTT";
     case MENU_SET_TOT:      return "\xe8\xae\xbe\xe7\xbd\xae""TOT";
     case MENU_SET_EOT:      return "\xe8\xae\xbe\xe7\xbd\xae""EOT";

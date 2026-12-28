@@ -82,16 +82,20 @@ enum {
     TX_OFFSET_FREQUENCY_DIRECTION_SUB
 };
 
+// These values occupy three bits in the stored channel record.
 enum {
-    OUTPUT_POWER_USER = 0,
-    OUTPUT_POWER_LOW1,
-    OUTPUT_POWER_LOW2,
-    OUTPUT_POWER_LOW3,
-    OUTPUT_POWER_LOW4,
-    OUTPUT_POWER_LOW5,
-    OUTPUT_POWER_MID,
-    OUTPUT_POWER_HIGH
+    OUTPUT_POWER_LOW1 = 1,
+    OUTPUT_POWER_LOW2 = 2,
+    OUTPUT_POWER_LOW4 = 4,
+    OUTPUT_POWER_LOW5 = 5,
+    OUTPUT_POWER_MID  = 6,
+    OUTPUT_POWER_HIGH = 7
 };
+
+#define OUTPUT_POWER_LEVEL_COUNT 6
+
+uint8_t SETTINGS_OutputPowerIndex(uint8_t code);
+uint8_t SETTINGS_OutputPowerFromIndex(uint8_t index);
 
 enum ACTION_OPT_t {
     ACTION_OPT_NONE = 0,

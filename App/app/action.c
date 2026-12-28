@@ -146,8 +146,9 @@ static_assert(ARRAY_SIZE(action_opt_table) == ACTION_OPT_LEN);
 
 void ACTION_Power(void)
 {
-    if (++gTxVfo->OUTPUT_POWER > OUTPUT_POWER_HIGH)
-        gTxVfo->OUTPUT_POWER = OUTPUT_POWER_LOW1;
+    const uint8_t index = SETTINGS_OutputPowerIndex(gTxVfo->OUTPUT_POWER);
+    const uint8_t next = index == OUTPUT_POWER_LEVEL_COUNT - 1 ? 0 : index + 1u;
+    gTxVfo->OUTPUT_POWER = SETTINGS_OutputPowerFromIndex(next);
 
     gRequestSaveChannel = 1;
 

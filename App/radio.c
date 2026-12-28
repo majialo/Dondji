@@ -431,11 +431,10 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
         else
         {
             const uint8_t d4 = data[4];
+            const uint8_t powerCode = (d4 >> 2) & 7u;
             pVfo->FrequencyReverse  = !!((d4 >> 0) & 1u);
             pVfo->CHANNEL_BANDWIDTH = !!((d4 >> 1) & 1u);
-            pVfo->OUTPUT_POWER      =   ((d4 >> 2) & 7u);
-            if (pVfo->OUTPUT_POWER < OUTPUT_POWER_LOW1 || pVfo->OUTPUT_POWER > OUTPUT_POWER_HIGH)
-                pVfo->OUTPUT_POWER = OUTPUT_POWER_LOW1;
+            pVfo->OUTPUT_POWER      = SETTINGS_OutputPowerFromIndex(SETTINGS_OutputPowerIndex(powerCode));
             pVfo->BUSY_CHANNEL_LOCK = !!((d4 >> 5) & 1u);
             pVfo->TX_LOCK           = !!((d4 >> 6) & 1u);
         }
@@ -630,104 +629,28 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
     //      32 32 32 64 64 64 94 8c 8c ff ff ff ff ff ff ff 470 MHz
 
     uint8_t Txp[3];
-    uint8_t Op = 0; // Low eeprom calibration data 
-    uint8_t currentPower = pInfo->OUTPUT_POWER;
-
-    if(currentPower == OUTPUT_POWER_USER)
-    {
-        if(gSetting_set_pwr == 5)
-        {
-            Op = 1; // Mid eeprom calibration data
-        }
-        else if(gSetting_set_pwr == 6)
-        {
-            Op = 2; // High eeprom calibration data
-        }
-        currentPower = gSetting_set_pwr;
-    }
-    else
-    {
-        if (currentPower == OUTPUT_POWER_MID)
-        {
-            Op = 1; // Mid eeprom calibration data
-        }
-        else if(currentPower == OUTPUT_POWER_HIGH)
-        {
-            Op = 2; // High eeprom calibration data
-        }
-        currentPower--;
-    }
+    const uint8_t powerCode = pInfo->OUTPUT_POWER;
+    const uint8_t Op = powerCode == OUTPUT_POWER_HIGH ? 2u : (powerCode == OUTPUT_POWER_MID ? 1u : 0u);
 
     PY25Q16_ReadBuffer(0x100D0 + (Band * 16) + (Op * 3), Txp, 3);
 
 #ifdef ENABLE_FEAT_F4HWN
-    // make low and mid even lower
-    // and use calibration values 
-    // be aware with toxic fucking closed firmwares
+    static const uint8_t dividers_vhf[]   = {20, 15, 8, 6, 4};
+    static const uint8_t dividers_other[] = {25, 19, 9, 6, 4};
 
-    /*
-    uint8_t shift[] = {0, 0, 0, 0, 0};
-
-    if(Band == 5) // UHF
+    if (powerCode == OUTPUT_POWER_HIGH)
     {
-        shift[0] = 0;
-        shift[1] = 0;
-        shift[2] = 0;
-        shift[3] = 0;
-        shift[4] = 0;
-    }
-    */
-
-    /*
-    for(uint8_t p = 0; p < 3; p++)
-    {
-        switch (currentPower)
-        {
-            case 0:
-                Txp[p] = (Txp[p] * 4) / 25; //+ shift[pInfo->OUTPUT_POWER]; 
-                break;
-            case 1:
-                Txp[p] = (Txp[p] * 4) / 19; // + shift[pInfo->OUTPUT_POWER];
-                break;
-            case 2:
-                Txp[p] = (Txp[p] * 4) / 13; // + shift[pInfo->OUTPUT_POWER];
-                break;
-            case 3:
-                Txp[p] = (Txp[p] * 4) / 10; // + shift[pInfo->OUTPUT_POWER];
-                break;
-            case 4:
-                Txp[p] = (Txp[p] * 4) / 7; // + shift[pInfo->OUTPUT_POWER];
-                break;
-            case 5:
-                Txp[p] = (Txp[p] * 3) / 4;
-                break;
-            case 6:
-                Txp[p] = Txp[p] + 30;
-                break;              
-        }
-    }
-    */
-
-    static const uint8_t dividers_band2[6] = { 20, 15, 10, 8, 6, 4 };
-    static const uint8_t dividers_band5[6] = { 25, 19, 13, 9, 6, 4 }; // Need to improve measure...
-
-    const uint8_t *dividers;
-
-    if (Band == 2)  // VHF
-        dividers = dividers_band2;
-    else // UHF
-        dividers = dividers_band5;
-
-    for (uint8_t p = 0; p < 3; p++)
-    {
-        if (currentPower < 6)
-        {
-            Txp[p] = (Txp[p] * (currentPower == 5 ? 3 : 4)) / dividers[currentPower];
-        }
-        else // case 6
-        {
+        for (uint8_t p = 0; p < 3; p++)
             Txp[p] += 24;
-        }
+    }
+    else
+    {
+        const uint8_t index = SETTINGS_OutputPowerIndex(powerCode);
+        const uint8_t *dividers = Band == BAND3_137MHz ? dividers_vhf : dividers_other;
+        const uint8_t multiplier = powerCode == OUTPUT_POWER_MID ? 3 : 4;
+
+        for (uint8_t p = 0; p < 3; p++)
+            Txp[p] = (Txp[p] * multiplier) / dividers[index];
     }
 #else
     #ifdef ENABLE_REDUCE_LOW_MID_TX_POWER

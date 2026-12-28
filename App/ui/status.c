@@ -148,17 +148,9 @@ void UI_DisplayMainOnlyStatusBar(void)
     }
     x += 1;
 
-    {
-        const char *pwr[] = {"L1","L2","L3","L4","L5","M","H"};
-        uint8_t idx = pVfo->OUTPUT_POWER;
-        if (idx == OUTPUT_POWER_USER)
-            idx = gSetting_set_pwr + 1;
-        if (idx >= 1 && idx <= 7) {
-            DualVfoU8g2_DrawSmallTextStatus(pwr[idx - 1], (uint8_t)x, 2u, true);
-            x += 9;
-        }
-    }
-    x += 1;
+    const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(pVfo->OUTPUT_POWER)];
+    GUI_DisplaySmallest(power, x, 1, true, true);
+    x += strlen(power) * 4u + 2u;
 
     {
         const char *bandwidth_letter = (pVfo->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "W" : "N";

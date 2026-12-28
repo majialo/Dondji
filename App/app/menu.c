@@ -1059,7 +1059,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
 
         case MENU_TXP:
             //*pMin = 0;
-            *pMax = ARRAY_SIZE(gSubMenu_TXP) - 1;
+            *pMax = OUTPUT_POWER_LEVEL_COUNT - 1;
             break;
 
         case MENU_SFT_D:
@@ -1349,9 +1349,6 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-        case MENU_SET_PWR:
-            *pMax = ARRAY_SIZE(gSubMenu_SET_PWR) - 1;
-            break;
         #ifdef ENABLE_FEAT_F4HWN_CTR
         case MENU_SET_CTR:
             *pMin = 1;
@@ -1447,7 +1444,7 @@ void MENU_AcceptSetting(void)
             return;
 
         case MENU_TXP:
-            gTxVfo->OUTPUT_POWER = gSubMenuSelection;
+            gTxVfo->OUTPUT_POWER = SETTINGS_OutputPowerFromIndex(gSubMenuSelection);
             gRequestSaveChannel = 1;
             return;
 
@@ -1983,10 +1980,6 @@ void MENU_AcceptSetting(void)
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-        case MENU_SET_PWR:
-            gSetting_set_pwr = gSubMenuSelection;
-            gRequestSaveChannel = 1;
-            break;
         case MENU_SET_PTT:
             gSetting_set_ptt = 0;
             gSetting_set_ptt_session = 0;
@@ -2109,7 +2102,7 @@ void MENU_ShowCurrentSetting(void)
             break;
 
         case MENU_TXP:
-            gSubMenuSelection = gTxVfo->OUTPUT_POWER;
+            gSubMenuSelection = SETTINGS_OutputPowerIndex(gTxVfo->OUTPUT_POWER);
             break;
 
         case MENU_RESET:
@@ -2503,9 +2496,6 @@ void MENU_ShowCurrentSetting(void)
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-        case MENU_SET_PWR:
-            gSubMenuSelection = gSetting_set_pwr;
-            break;
         case MENU_SET_PTT:
             gSetting_set_ptt = 0;
             gSetting_set_ptt_session = 0;

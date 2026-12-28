@@ -44,6 +44,18 @@ uint8_t gUiLanguage = UI_LANGUAGE_EN;
 static void SETTINGS_MigrateLegacyCnChannelNamesToUnified(void);
 #endif
 
+uint8_t SETTINGS_OutputPowerIndex(uint8_t code)
+{
+    // Retired USER (0) falls back to HmL, and retired LOW3 (3) to HmM.
+    static const uint8_t indices[] = {0, 0, 1, 1, 2, 3, 4, 5};
+    return code <= OUTPUT_POWER_HIGH ? indices[code] : 0;
+}
+
+uint8_t SETTINGS_OutputPowerFromIndex(uint8_t index)
+{
+    return index + (index < 2u ? 1u : 2u);
+}
+
 void SETTINGS_InitEEPROM(void)
 {
     uint8_t Data[16] = {0};
@@ -549,7 +561,6 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
         // 1FF0..0x1FF7
         // TODO: address TBD
         PY25Q16_ReadBuffer(0x00A158, Data, 8);
-        gSetting_set_pwr = (((Data[7] & 0xF0) >> 4) < 7) ? ((Data[7] & 0xF0) >> 4) : 0;
         gSetting_set_ptt = 0;
 
         gSetting_set_tot = 0;
@@ -1223,7 +1234,7 @@ void SETTINGS_SaveSettings(void)
     State[6] = ((gSetting_set_tot << 4) | (gSetting_set_eot & 0x0F));
     gSetting_set_ptt = 0;
     gSetting_set_ptt_session = 0;
-    State[7] = ((gSetting_set_pwr << 4) | (gSetting_set_ptt & 0x0F));
+    State[7] &= 0xF0u; // Preserve the retired preset for older firmware.
 
     gEeprom.KEY_LOCK_PTT = gSetting_set_lck;
 

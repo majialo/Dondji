@@ -41,10 +41,7 @@ extern const char gSubMenu_AL_MOD_CN[][5];
 extern const char gSubMenu_SCRAMBLER_CN[][7];
 #endif
 
-extern const char gSubMenu_TXP_CN[][6];
-
 #ifdef ENABLE_FEAT_F4HWN
-extern const char gSubMenu_SET_PWR_CN[][6];
 extern const char gSubMenu_SET_LCK_CN[][12];
 extern const char gSubMenu_SET_MET_CN[][8];
 # ifdef ENABLE_FEAT_F4HWN_AUDIO

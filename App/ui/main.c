@@ -212,22 +212,6 @@ static bool DualVfoMainFreqEntryScreen(void)
            IS_FREQ_CHANNEL(gEeprom.ScreenChannel[gEeprom.TX_VFO]);
 }
 
-static const char *DualVfoPowerWord(uint8_t vfoIdx)
-{
-    const VFO_Info_t *v = &gEeprom.VfoInfo[vfoIdx];
-    uint8_t           p = v->OUTPUT_POWER % 8u;
-    if (p == OUTPUT_POWER_USER)
-        p = (uint8_t)(gSetting_set_pwr + 1u);
-    static const char *const lowNames[5] = {"LOW1", "LOW2", "LOW3", "LOW4", "LOW5"};
-    if (p >= 1u && p <= 5u)
-        return lowNames[p - 1u];
-    if (p == 6u)
-        return "MID";
-    if (p == 7u)
-        return "HIGH";
-    return "";
-}
-
 static void DualVfoFmtChId(unsigned int vfoIdx, char *out, size_t outLen)
 {
     const uint16_t ch = gEeprom.ScreenChannel[vfoIdx];
@@ -273,7 +257,7 @@ static void DualVfoHeaderRight(unsigned int vfoIdx, char *out, size_t outLen)
 #else
     const char *bw = (v->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "WIDE" : "NAR";
 #endif
-    snprintf(out, outLen, "%s %s %s", gModulationStr[v->Modulation], bw, DualVfoPowerWord(vfoIdx));
+    snprintf(out, outLen, "%s %s", gModulationStr[v->Modulation], bw);
 }
 
 /* 最小字宽约 4px；S 表左侧清空到该列，与频率区错开 */
@@ -420,6 +404,7 @@ static void DualVfoDrawInvertedHeaderPx(uint8_t y, unsigned int vfoIdx, bool sho
 {
     char L[20];
     char R[22];
+    const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(gEeprom.VfoInfo[vfoIdx].OUTPUT_POWER)];
     /* 信道名行：使用 u8g2 小字；默认上沿 y-1 黑带，下扩至 y+6 */
     const uint8_t yTop = shortenTopBlack ? y : ((y > 0u) ? (uint8_t)(y - 1u) : 0u);
     const uint8_t yBot = (uint8_t)(y + 6u); /* 原 y..y+5 共 6 行字区，下扩 1px */
@@ -428,11 +413,12 @@ static void DualVfoDrawInvertedHeaderPx(uint8_t y, unsigned int vfoIdx, bool sho
     DualVfoHeaderRight(vfoIdx, R, sizeof(R));
     /* 黑底范围不变；字下移 1 像素 */
     DualVfoU8g2_DrawSmallText(L, 2u, (uint8_t)(y + 1u), false);
-    {
-        const unsigned int rw = (unsigned int)DualVfoU8g2_GetSmallTextWidth(R);
-        const uint8_t      x = (rw < LCD_WIDTH - 4u) ? (uint8_t)(LCD_WIDTH - 2u - rw) : 2u;
-        DualVfoU8g2_DrawSmallText(R, x, (uint8_t)(y + 1u), false);
-    }
+    const unsigned int powerX = LCD_WIDTH - 2u - strlen(power) * 4u;
+    const unsigned int rw = DualVfoU8g2_GetSmallTextWidth(R);
+    const uint8_t x = rw + 5u < powerX ? powerX - rw - 3u : 2u;
+    DualVfoU8g2_DrawSmallText(R, x, (uint8_t)(y + 1u), false);
+    // The existing 3x5 font preserves the lowercase m in the power labels.
+    GUI_DisplaySmallest(power, powerX, (uint8_t)(y + 1u), false, false);
 }
 
 /* 单字符 3x5 纵向映射到高度 tallH，列宽 2px（总宽约 6px） */
@@ -3421,33 +3407,7 @@ void UI_DisplayMain(void)
 
             if (mode == VFO_MODE_TX)
             {   // TX power level
-                /*
-                switch (gRxVfo->OUTPUT_POWER)
-                {
-                    case OUTPUT_POWER_LOW1:     Level = 2; break;
-                    case OUTPUT_POWER_LOW2:     Level = 2; break;
-                    case OUTPUT_POWER_LOW3:     Level = 2; break;
-                    case OUTPUT_POWER_LOW4:     Level = 2; break;
-                    case OUTPUT_POWER_LOW5:     Level = 2; break;
-                    case OUTPUT_POWER_MID:      Level = 4; break;
-                    case OUTPUT_POWER_HIGH:     Level = 6; break;
-                }
-
-                if (gRxVfo->OUTPUT_POWER == OUTPUT_POWER_MID) {
-                    Level = 4;
-                } else if (gRxVfo->OUTPUT_POWER == OUTPUT_POWER_HIGH) {
-                    Level = 6;
-                } else {
-                    Level = 2;
-                }
-                */
-
-                uint8_t currentPower = gRxVfo->OUTPUT_POWER;
-
-                if(currentPower == OUTPUT_POWER_USER)
-                    Level = gSetting_set_pwr;
-                else
-                    Level = currentPower - 1;
+                Level = gRxVfo->OUTPUT_POWER - 1;
             }
             else 
             if (mode == VFO_MODE_RX)
@@ -3559,42 +3519,12 @@ void UI_DisplayMain(void)
 
         if (state == VFO_STATE_NORMAL || state == VFO_STATE_ALARM)
         {   // show the TX power
-            uint8_t currentPower = vfoInfo->OUTPUT_POWER % 8;
-            uint8_t arrowPos = 19;
-            bool userPower = false;
-
-            if(currentPower == OUTPUT_POWER_USER)
-            {
-                currentPower = gSetting_set_pwr;
-                userPower = true;
-            }
-            else
-            {
-                currentPower--;
-                userPower = false;
-            }
+            const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(vfoInfo->OUTPUT_POWER)];
 
             if (gSetting_set_gui)
-            {
-                const char pwr_short[][3] = {"L1", "L2", "L3", "L4", "L5", "M", "H"};
-                //sprintf(String, "%s", pwr_short[currentPower]);
-                //UI_PrintStringSmallNormal(String, LCD_WIDTH + 42, 0, line + 1);
-                UI_PrintStringSmallNormal(pwr_short[currentPower], LCD_WIDTH + 42, 0, line + 1);
-
-                arrowPos = 38;
-            }
+                UI_PrintStringSmallNormal(power, LCD_WIDTH + 38, 0, line + 1);
             else
-            {
-                const char pwr_long[][5] = {"LOW1", "LOW2", "LOW3", "LOW4", "LOW5", "MID", "HIGH"};
-                //sprintf(String, "%s", pwr_long[currentPower]);
-                //GUI_DisplaySmallest(String, 24, line == 0 ? 17 : 49, false, true);
-                GUI_DisplaySmallest(pwr_long[currentPower], 24, line == 0 ? 17 : 49, false, true);
-            }
-
-            if(userPower == true)
-            {
-                memcpy(p_line0 + 256 + arrowPos, BITMAP_PowerUser, sizeof(BITMAP_PowerUser));
-            }
+                GUI_DisplaySmallest(power, 24, line == 0 ? 17 : 49, false, true);
         }
 
         if (vfoInfo->freq_config_RX.Frequency != vfoInfo->freq_config_TX.Frequency)
