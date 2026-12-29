@@ -1393,11 +1393,12 @@ static __attribute__((noinline)) void UI_MENU_DrawAbout(void)
 
     uint16_t flash, ram;
     UI_MENU_GetMemPercents(&flash, &ram);
-    sprintf(value, "FLASH  %u.%u%%", flash / 10u, flash % 10u);
+    // 17 small-font cells leave ~5 px on both sides. Pad the numeric field.
+    sprintf(value, "FLASH%9u.%u%%", flash / 10u, flash % 10u);
     about_line(value, 2);
-    sprintf(value, "RAM    %u.%u%%", ram / 10u, ram % 10u);
+    sprintf(value, "RAM%11u.%u%%", ram / 10u, ram % 10u);
     about_line(value, 3);
-    sprintf(value, "%u.%02uV  %u%%", gBatteryVoltageAverage / 100u,
+    sprintf(value, "%u.%02uV%11u%%", gBatteryVoltageAverage / 100u,
             gBatteryVoltageAverage % 100u, BATTERY_VoltsToPercent(gBatteryVoltageAverage));
     about_line(value, 4);
     memset(gFrameBuffer[5] + 5, 0x08, 118);
