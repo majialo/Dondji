@@ -1916,11 +1916,13 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 #endif
     {   // keyboard is locked or low battery popup
 
-        // close low battery popup
-        if(Key == KEY_EXIT && bKeyPressed && lowBatPopup) {
-            gLowBatteryConfirmed = true;
-            gUpdateDisplay = true;
-            AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
+        if (Key == KEY_EXIT && lowBatPopup) {
+            // Consume both key edges so releasing EXIT does not also leave FM.
+            if (!bKeyPressed) {
+                gLowBatteryConfirmed = true;
+                gUpdateDisplay = true;
+                AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
+            }
             return;
         }
 
