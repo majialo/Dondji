@@ -94,10 +94,6 @@ void (*ProcessKeysFunctions[])(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) 
     [DISPLAY_MENU] = &MENU_ProcessKeys,
     [DISPLAY_SCANNER] = &SCANNER_ProcessKeys,
 
-#ifdef ENABLE_FMRADIO
-    [DISPLAY_FM] = &FM_ProcessKeys,
-#endif
-
 #ifdef ENABLE_AIRCOPY
     [DISPLAY_AIRCOPY] = &AIRCOPY_ProcessKeys,
 #endif
@@ -477,8 +473,10 @@ void APP_StartListening(FUNCTION_Type_t function)
 #endif
 
 #ifdef ENABLE_FMRADIO
-    if (gFmRadioMode)
+    if (gFmRadioMode) {
+        FM_ClearInput();
         BK1080_Init0();
+    }
 #endif
 
     // clear the other vfo's rssi level (to hide the antenna symbol)
@@ -1403,7 +1401,7 @@ void APP_TimeSlice10ms(void)
                 gFM_RestoreCountdown_10ms = fm_restore_countdown_10ms;
             } else {
                 FM_Start();
-                GUI_SelectNextDisplay(DISPLAY_FM);
+                GUI_SelectNextDisplay(DISPLAY_MAIN);
             }
         }
     }
@@ -1629,7 +1627,7 @@ void APP_TimeSlice500ms(void)
     if ((gBatteryCheckCounter & 3) == 0)
     {
 #ifdef ENABLE_FMRADIO
-        const bool is_fm_screen = (gScreenToDisplay == DISPLAY_FM);
+        const bool is_fm_screen = (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive());
 #else
         const bool is_fm_screen = false;
 #endif
@@ -1707,12 +1705,6 @@ void APP_TimeSlice500ms(void)
 
             GUI_DisplayType_t disp = DISPLAY_INVALID;
 
-#ifdef ENABLE_FMRADIO
-            if (gFmRadioMode && ! FUNCTION_IsRx()) {
-                disp = DISPLAY_FM;
-            }
-#endif
-
             if (disp == DISPLAY_INVALID
 #ifdef ENABLE_NO_CODE_SCAN_TIMEOUT
                 && !SCANNER_IsScanning()
@@ -1735,7 +1727,7 @@ void APP_TimeSlice500ms(void)
         if (gFmRadioMode && !FUNCTION_IsRx()) {
             // switch back to FM radio mode
             FM_Start();
-            GUI_SelectNextDisplay(DISPLAY_FM);
+            GUI_SelectNextDisplay(DISPLAY_MAIN);
         }
 #endif
     }
@@ -1963,6 +1955,9 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 
 #ifdef ENABLE_FEAT_F4HWN
     if (ACTION_DualPttEnabled() &&
+#ifdef ENABLE_FMRADIO
+        !gFmRadioMode &&
+#endif
         !(gScreenToDisplay == DISPLAY_MAIN && gDTMF_InputMode))
     {
         const unsigned int pttKey = ACTION_DualPttSideKey();

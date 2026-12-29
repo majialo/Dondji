@@ -193,7 +193,7 @@ void ACTION_Monitor(void)
 #ifdef ENABLE_FMRADIO
     if (gFmRadioMode) {
         FM_Start();
-        gRequestDisplayScreen = DISPLAY_FM;
+        gRequestDisplayScreen = DISPLAY_MAIN;
     }
     else
 #endif
@@ -397,6 +397,9 @@ void ACTION_Handle(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             case ACTION_OPT_A_B:
             case ACTION_OPT_VFO_MR:
             case ACTION_OPT_SWITCH_DEMODUL:
+    #ifdef ENABLE_FEAT_F4HWN
+            case ACTION_OPT_PTT:
+    #endif
     #ifdef ENABLE_VOX
             case ACTION_OPT_VOX:
     #endif
@@ -448,9 +451,13 @@ void ACTION_FM(void)
         RADIO_SelectVfos();
         RADIO_SetupRegisters(true);
 
+        // The old page switch cleared the normal scan and input state.
+        gScanStateDir = SCAN_OFF;
+        gCssBackgroundScan = false;
+        DTMF_clear_input_box();
         FM_Start();
 
-        gRequestDisplayScreen = DISPLAY_FM;
+        gRequestDisplayScreen = DISPLAY_MAIN;
     }
 }
 
@@ -459,7 +466,7 @@ static void ACTION_Scan_FM(bool bRestart)
     if (FUNCTION_IsRx())
         return;
 
-    GUI_SelectNextDisplay(DISPLAY_FM);
+    GUI_SelectNextDisplay(DISPLAY_MAIN);
 
     gMonitor = false;
 
@@ -500,7 +507,10 @@ static void ACTION_Scan_FM(bool bRestart)
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
 static void ACTION_AlarmOr1750(const bool b1750)
 {
-
+#ifdef ENABLE_FMRADIO
+    if (gFmRadioMode)
+        return;
+#endif
     if(gEeprom.KEY_LOCK && gEeprom.KEY_LOCK_PTT)
         return;
 

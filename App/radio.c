@@ -991,6 +991,10 @@ void RADIO_SetupRegisters(bool switchToForeground)
 
 void RADIO_SetTxParameters(void)
 {
+#ifdef ENABLE_FMRADIO
+    if (gFmRadioMode)
+        return;
+#endif
 #ifdef ENABLE_BK4829_RX_760
     // Some callers set up the RF path directly, outside RADIO_PrepareTX.
     if (FREQUENCY_IsRxOnlyExtension(gCurrentVfo->pTX->Frequency))
@@ -1229,6 +1233,10 @@ void RADIO_SetVfoState(VfoState_t State)
 
 void RADIO_PrepareTX(void)
 {
+#ifdef ENABLE_FMRADIO
+    if (gFmRadioMode)
+        return;
+#endif
     VfoState_t State = VFO_STATE_NORMAL;  // default to OK to TX
 
     if (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF)

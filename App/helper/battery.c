@@ -17,6 +17,9 @@
 #include <assert.h>
 
 #include "battery.h"
+#ifdef ENABLE_FMRADIO
+    #include "app/fm.h"
+#endif
 #include "driver/backlight.h"
 #include "driver/st7565.h"
 #include "functions.h"
@@ -216,7 +219,7 @@ void BATTERY_GetReadings(const bool bDisplayBatteryLevel)
             gBatteryIconFillPercent = percent_snapshot;
             gUpdateStatus           = true;
 #ifdef ENABLE_FMRADIO
-            const bool is_fm_screen = (gScreenToDisplay == DISPLAY_FM);
+            const bool is_fm_screen = (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive());
 #else
             const bool is_fm_screen = false;
 #endif

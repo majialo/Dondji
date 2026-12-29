@@ -972,6 +972,20 @@ static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
         Direction = -Direction;
     }
 
+#ifdef ENABLE_FMRADIO
+    if (FM_IsBroadcastActive()) {
+        HideFKeyIcon();
+        if (bKeyPressed && gInputBoxIndex == 0) {
+            if (!bKeyHeld)
+                gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+            FM_Step(Direction);
+        } else if (bKeyPressed && !bKeyHeld) {
+            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+        }
+        return;
+    }
+#endif
+
 #ifdef ENABLE_FEAT_F4HWN // Set Squelch F + UP or Down
     if(gWasFKeyPressed) {
         processFKeyFunction(Direction == 1 ? KEY_UP : KEY_DOWN, true);
@@ -1066,10 +1080,23 @@ static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
 void MAIN_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
 #ifdef ENABLE_FMRADIO
-    if (gFmRadioMode && Key != KEY_PTT && Key != KEY_EXIT) {
-        if (!bKeyHeld && bKeyPressed)
-            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-        return;
+    if (gFmRadioMode) {
+#ifdef ENABLE_DOPPLER
+        if (Key == KEY_0 && !bKeyPressed && !bKeyHeld && gWasFKeyPressed) {
+            ACTION_FM();
+            gDopplerRequested = !gFmRadioMode;
+            return;
+        }
+#endif
+        if (Key != KEY_PTT && Key != KEY_F && Key != KEY_UP && Key != KEY_DOWN) {
+            if (FM_IsBroadcastActive())
+                FM_ProcessKeys(Key, bKeyPressed, bKeyHeld);
+            else if (Key == KEY_EXIT)
+                MAIN_Key_EXIT(bKeyPressed, bKeyHeld);
+            return;
+        }
+        if ((Key == KEY_UP || Key == KEY_DOWN) && !FM_IsBroadcastActive())
+            return;
     }
 #endif
 
