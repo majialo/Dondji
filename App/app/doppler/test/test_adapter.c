@@ -62,14 +62,22 @@ KEY_Code_t KEYBOARD_Poll(void)
 }
 
 bool SCANNER_IsScanning(void) { return false; }
-void MDC1200_AppDisableRx(void) {}
+static unsigned stops;
+void MDC1200_AppDisableRx(void) { stops++; }
+void UI_SpectrumDrawStatusLineDbRangeAndBattery(const char *s) { assert(!strcmp(s, "NOAA")); }
+void BK4819_SetFilterBandwidth(BK4819_FilterBandwidth_t bw, bool weak)
+{
+    assert(bw == BK4819_FILTER_BW_WIDE && !weak);
+    regs[0x43] = 0x3028;
+}
 void BACKLIGHT_TurnOn(void) {}
 void BACKLIGHT_TurnOff(void) {}
 void BACKLIGHT_Update(void) {}
 void BATTERY_GetReadings(bool show) { (void)show; }
-void BATTERY_TimeSlice500ms(void)
+void BATTERY_Service500ms(bool audible)
 {
-    if (gLowBattery && !gLowBatteryConfirmed)
+    assert(audible == !g.noaa);
+    if (audible && gLowBattery && !gLowBatteryConfirmed)
         BK4819_SetAF(BK4819_AF_MUTE);
     if (batteryShutdown)
         gReducedService = true;
@@ -78,7 +86,7 @@ void ST7565_BlitStatusLine(void) {}
 void ST7565_BlitFullScreen(void)
 {
     assert(demodApplications == 1);
-    assert((regs[BK4819_REG_31] & 1u) == (gRxVfo->Modulation == MODULATION_AM));
+    assert((regs[BK4819_REG_31] & 1u) == (!g.noaa && gRxVfo->Modulation == MODULATION_AM));
 }
 void UI_DisplayClear(void) { memset(gFrameBuffer, 0, sizeof(gFrameBuffer)); }
 void UI_PrintStringSmallAtPixel(const char *text, uint8_t x, uint8_t end,
@@ -112,6 +120,7 @@ void BK4819_WriteRegister(BK4819_REGISTER_t reg, uint16_t value)
 {
     if (reg == BK4819_REG_30)
         assert((value & TX_BITS) == 0);
+    if (reg == 0x59) assert(!(value & 0x800));
     regs[reg] = value;
 }
 void BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t pin, bool on)
@@ -128,7 +137,7 @@ void BK4819_RX_TurnOn(void)
 void BK4819_SetAF(BK4819_AF_Type_t af) { regs[BK4819_REG_47] = (6u << 12) | (af << 8) | (1u << 6); }
 void RADIO_ApplyDemodulator(ModulationMode_t modulation, const VFO_Info_t *vfo)
 {
-    assert(vfo == gRxVfo && modulation == vfo->Modulation && !speaker);
+    assert(vfo == gRxVfo && modulation == (g.noaa ? MODULATION_FM : vfo->Modulation) && !speaker);
     ++demodApplications;
     const uint8_t affected[] = {0x2A, 0x2B, 0x2F, 0x31, 0x3D, 0x42, 0x43, 0x48, 0x54, 0x55, 0x73, 0x47};
     for (unsigned int i = 0; i < ARRAY_SIZE(affected); i++)
@@ -149,7 +158,7 @@ void BK4819_SetFrequency(uint32_t frequency)
     regs[BK4819_REG_39] = (uint16_t)(frequency >> 16);
     ++retunes;
 }
-static void test_modal(ModulationMode_t modulation)
+static void test_modal(ModulationMode_t modulation, bool noaa)
 {
     gRxVfo = &gEeprom.VfoInfo[0];
     gRxVfo->pRX = &gRxVfo->freq_config_RX;
@@ -168,33 +177,65 @@ static void test_modal(ModulationMode_t modulation)
     regs[BK4819_REG_47] = 0x6140;
     regs[BK4819_REG_50] = 0x3B18;
     regs[BK4819_REG_70] = 0x00A0;
+    stops = 0;
+    regs[0x3f] = 0x902;
+    for (unsigned i = 0x58; i <= 0x5e; i++) regs[i] = i;
+    regs[0x72] = 12388;
     uint16_t original[128];
     memcpy(original, regs, sizeof(original));
     const EEPROM_Config_t eeprom = gEeprom;
 
     retunes = 0;
     heldPtt = true;
-    APP_RunDoppler();
+    APP_RunReceiver(noaa);
     heldPtt = false;
     gCurrentFunction = FUNCTION_TRANSMIT;
-    APP_RunDoppler();
+    APP_RunReceiver(noaa);
     gCurrentFunction = FUNCTION_FOREGROUND;
     gFmRadioMode = true;
-    APP_RunDoppler();
+    APP_RunReceiver(noaa);
     gFmRadioMode = false;
     assert(retunes == 0 && demodApplications == 0);
 
     gBatteryCheckCounter = 1;
     scriptedKeys = true;
-    APP_RunDoppler();
+    APP_RunReceiver(noaa);
     scriptedKeys = false;
+    assert(stops == 1);
     assert(fakeMs >= 700u && samples == 1); // A held PTT stays isolated while battery service runs.
-    assert(g.s.mode == DC_RUN && g.s.dial == 100);
-    assert(retunes == 2 && hardwareFrequency == 14580000u && demodApplications == 1);
+    if (!noaa) assert(g.s.mode == DC_RUN && g.s.dial == 100);
+    else assert(filterFrequency == 16242500u);
+    assert(retunes == (noaa ? 3u : 2u) && hardwareFrequency == 14580000u && demodApplications == 1);
     assert(memcmp(original, regs, sizeof(original)) == 0);
     assert(memcmp(&eeprom, &gEeprom, sizeof(gEeprom)) == 0);
     assert(!speaker && !gEnableSpeaker && gUpdateStatus && gUpdateDisplay);
     assert(gPttDebounceCounter == 0 && gKeyReading0 == KEY_INVALID && gKeyReading1 == KEY_INVALID);
+}
+
+static void test_weather_pages(void)
+{
+    g.noaa = true;
+    weather_tune();
+    for (unsigned i = 0; i < 7; i++) {
+        assert(hardwareFrequency == 16240000u + i * 2500u);
+        act(KEY_UP, 0);
+    }
+    assert(weather.channel == 0);
+    act(KEY_DOWN, 0);
+    assert(weather.channel == 6);
+    const char *msg = "ZCZC-WXR-TOR-006001-006002+0030-1232323-KABC/FM -";
+    while (*msg) weather.state = same_byte(&weather.data, *msg++, 1);
+    assert(weather.state == ACCEPT);
+    for (unsigned i = 0; i < 3; i++) {
+        assert(weather.page == i);
+        weather_draw();
+        act(KEY_MENU, 2);
+    }
+    assert(weather.page == 0);
+    act(KEY_SIDE1, 3);
+    act(KEY_SIDE2, 4);
+    assert(weather.channel == 6 && regs[0x59] == 0x1008);
+    g.noaa = false;
 }
 
 static void test_pass(uint32_t carrier, uint8_t mode)
@@ -322,9 +363,11 @@ static void test_rx_limits(void)
 int main(void)
 {
     test_rx_limits();
-    test_modal(MODULATION_AM);
-    test_modal(MODULATION_FM);
-    test_modal(MODULATION_USB);
+    test_modal(MODULATION_AM, true);
+    test_modal(MODULATION_AM, false);
+    test_modal(MODULATION_FM, false);
+    test_modal(MODULATION_USB, false);
+    test_weather_pages();
     for (uint8_t mode = 0; mode < 3; mode++) {
         test_pass(145800000u, mode);
         test_pass(437800000u, mode);
