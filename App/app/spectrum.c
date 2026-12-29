@@ -127,7 +127,14 @@ uint16_t rssiHistory[128];
 #define WATERFALL_HISTORY_DEPTH  16U
 #define WATERFALL_COLOR_LEVELS   16U
 #define WF_FLOOR_MIN_LEVEL       2U
+#ifdef ENABLE_DOPPLER
+#include "app/same/same.h"
+ReceiverScratch receiverScratch;
+#define waterfallHistory receiverScratch.waterfall
+_Static_assert(sizeof(waterfallHistory[0]) == WATERFALL_HISTORY_DEPTH / 2, "waterfall width");
+#else
 static uint8_t waterfallHistory[128][WATERFALL_HISTORY_DEPTH / 2];
+#endif
 static uint8_t waterfallIndex = 0;
 static uint16_t lastWfScanI = 0;
 static uint16_t cachedStepsCount = 128;  /* Cache for DrawWaterfall */

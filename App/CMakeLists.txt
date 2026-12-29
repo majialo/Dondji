@@ -127,7 +127,7 @@ enable_feature(ENABLE_FMRADIO
     app/fm.c 
 )
 if(ENABLE_FEAT_F4HWN)
-    enable_feature(ENABLE_DOPPLER app/doppler/doppler_app.c app/same/same.c app/same/events.c)
+    enable_feature(ENABLE_DOPPLER app/doppler/doppler_app.c app/same/same.c app/same/events.c app/same/modem.c)
 endif()
 enable_feature(ENABLE_AIRCOPY
     app/aircopy.c 
