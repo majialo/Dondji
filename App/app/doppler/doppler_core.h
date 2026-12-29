@@ -226,8 +226,13 @@ static uint8_t dc_key(dop_t *s, uint8_t key, int8_t dir, uint8_t rep)
             return R_DRAW;
         }
         if (key == 13u) {                                /* EXIT: backspace, then cancel */
-            if (s->en) s->en--; else s->mode = DC_RUN;
-            return R_DRAW;
+            if (s->en) {
+                s->en--;
+                return R_DRAW;
+            }
+            const uint8_t result = R_DRAW | (s->mode == DC_EDV ? R_TUNE : 0u);
+            s->mode = DC_RUN;
+            return result;
         }
         return key == 10u ? dc_commit(s) : 0;            /* MENU */
     }

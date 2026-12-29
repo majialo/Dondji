@@ -85,6 +85,9 @@ int main(void)
     digits("7660"); CHECK(S.en == 4);
     CHECK((press(10) & R_TUNE) && S.mode == DC_RUN && S.vcms == 766000u);
     CHECK(dc_delta(S.f0, S.vcms, 0) == dc_delta(435800000u, 766000u, 0));
+    init(); press(10); digits("4358"); press(10);
+    digits("7"); CHECK(press(13) == R_DRAW && S.mode == DC_EDV && S.en == 0);
+    CHECK(press(13) == (R_DRAW | R_TUNE) && S.mode == DC_RUN && S.f0 == 435800000u && S.vcms == 700000u);
     init(); press(10); digits("12"); press(13); CHECK(S.en == 1); press(13); CHECK(S.en == 0 && S.mode == DC_EDF);
     press(13); CHECK(S.mode == DC_RUN && S.f0 == 145800000u);
     init(); press(10); digits("99999999999"); CHECK(S.en == 8); press(10); CHECK(S.f0 == DC_F_MAX);
