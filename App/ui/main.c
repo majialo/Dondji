@@ -2501,7 +2501,7 @@ void UI_DisplayMain(void)
 
 #if defined(ENABLE_FMRADIO) && !defined(ENABLE_FEAT_F4HWN)
     if (broadcast) {
-        snprintf(String, sizeof(String), "FM %u.%u", gEeprom.FM_FrequencyPlaying / 10u, gEeprom.FM_FrequencyPlaying % 10u);
+        snprintf(String, sizeof(String), "WFM %u.%u", gEeprom.FM_FrequencyPlaying / 10u, gEeprom.FM_FrequencyPlaying % 10u);
         UI_PrintString(String, 0, LCD_WIDTH, 3, 8);
         ST7565_BlitFullScreen();
         return;
@@ -2639,25 +2639,21 @@ void UI_DisplayMain(void)
             DualVfoU8g2_DrawMainFreqStrip(f, contentX, 30, broadcast, input);
         }
 
-#ifdef ENABLE_FMRADIO
-        if (broadcast) {
-            snprintf(String, sizeof(String), "FM%u", (unsigned int)gEeprom.FM_Band + 1u);
-            UI_PrintStringSmallNormal(String, contentX, contentX, 1);
-        } else
-#endif
-        if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo])) {
-            char chName[24];
-            SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
+        if (!broadcast) {
+            if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo])) {
+                char chName[24];
+                SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
 #ifdef ENABLE_CHINESE
-            if (SETTINGS_ChannelNameHasCjkUtf8(chName))
-                UI_PrintStringSmallAtPixel(chName, contentX, contentX, 1 * 8 + 4, 1 * 8 + 15 + 4, 0);
-            else if (chName[0])
+                if (SETTINGS_ChannelNameHasCjkUtf8(chName))
+                    UI_PrintStringSmallAtPixel(chName, contentX, contentX, 1 * 8 + 4, 1 * 8 + 15 + 4, 0);
+                else if (chName[0])
 #else
-            if (chName[0])
+                if (chName[0])
 #endif
-                UI_PrintStringSmallNormal(chName, contentX, contentX, 1);
-        } else {
-            UI_PrintStringSmallNormal("VFO", contentX, contentX, 1);
+                    UI_PrintStringSmallNormal(chName, contentX, contentX, 1);
+            } else {
+                UI_PrintStringSmallNormal("VFO", contentX, contentX, 1);
+            }
         }
 
         // 方框底边：与上边/右边同样用 1 像素线画

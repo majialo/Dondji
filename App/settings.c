@@ -249,17 +249,10 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
             uint16_t selFreq;
             uint8_t  selChn;
             uint8_t  isMrMode:1;
-            uint8_t  band:2;
-            //uint8_t  space:2;
         } __attribute__((packed)) fmCfg;
-        PY25Q16_ReadBuffer(0x00A020, &fmCfg, 4);
+        PY25Q16_ReadBuffer(0x00A020, &fmCfg, sizeof(fmCfg));
 
-        gEeprom.FM_Band = fmCfg.band;
-        //gEeprom.FM_Space = fmCfg.space;
-        gEeprom.FM_SelectedFrequency = 
-            (fmCfg.selFreq >= BK1080_GetFreqLoLimit(gEeprom.FM_Band) && fmCfg.selFreq <= BK1080_GetFreqHiLimit(gEeprom.FM_Band)) ? 
-                fmCfg.selFreq : BK1080_GetFreqLoLimit(gEeprom.FM_Band);
-            
+        gEeprom.FM_SelectedFrequency = BK1080_IsFrequencyValid(fmCfg.selFreq) ? fmCfg.selFreq : BK1080_FREQ_MIN;
         gEeprom.FM_SelectedChannel = fmCfg.selChn;
         gEeprom.FM_IsMrMode        = fmCfg.isMrMode;
     }
@@ -875,8 +868,7 @@ void SETTINGS_SaveFM(void)
                 uint16_t selFreq;
                 uint8_t  selChn;
                 uint8_t  isMrMode:1;
-                uint8_t  band:2;
-                //uint8_t  space:2;
+                uint8_t  band:2;  // Retained for older firmware.
             };
             uint8_t __raw[8];
         } __attribute__((packed)) fmCfg;
@@ -885,8 +877,7 @@ void SETTINGS_SaveFM(void)
         fmCfg.selChn   = gEeprom.FM_SelectedChannel;
         fmCfg.selFreq  = gEeprom.FM_SelectedFrequency;
         fmCfg.isMrMode = gEeprom.FM_IsMrMode;
-        fmCfg.band     = gEeprom.FM_Band;
-        // fmCfg.space    = gEeprom.FM_Space;
+        fmCfg.band     = BK1080_LEGACY_BAND;
         // 0E88
         PY25Q16_WriteBuffer(0x00A020, fmCfg.__raw, 8);
 

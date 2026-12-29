@@ -482,7 +482,7 @@ static void ACTION_Scan_FM(bool bRestart)
         gFM_AutoScan = true;
         gFM_ChannelPosition = 0;
         FM_EraseChannels();
-        freq = BK1080_GetFreqLoLimit(gEeprom.FM_Band);
+        freq = BK1080_FREQ_MIN;
     } else {
         gFM_AutoScan = false;
         gFM_ChannelPosition = 0;
@@ -856,7 +856,7 @@ void ACTION_Mute(void)
 
     // Update the registers
     #ifdef ENABLE_FMRADIO
-        BK1080_WriteRegister(BK1080_REG_05_SYSTEM_CONFIGURATION2, gMute ? 0x0A10 : 0x0A1F);
+        BK1080_SetVolumeMuted(gMute);
     #endif
     
     if(gMute)
