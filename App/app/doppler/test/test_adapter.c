@@ -26,7 +26,7 @@ uint8_t gDualPttTxVfo = UINT8_MAX;
 int8_t gScanStateDir;
 bool gCssBackgroundScan, gPttIsPressed, gKeyBeingHeld, gEnableSpeaker;
 bool gUpdateDisplay, gMute, gBatteryUpdatePaused, gFmRadioMode;
-bool gSetting_350EN;
+bool gSetting_350EN, gLowBattery, gLowBatteryConfirmed;
 volatile bool gNextTimeslice, gNextTimeslice_500ms;
 volatile uint8_t gSerialConfigCountDown_500ms;
 uint8_t gFrameBuffer[FRAME_LINES][LCD_WIDTH], gStatusLine[LCD_WIDTH];
@@ -34,7 +34,7 @@ uint8_t gFrameBuffer[FRAME_LINES][LCD_WIDTH], gStatusLine[LCD_WIDTH];
 static uint16_t regs[128];
 static uint32_t fakeMs, hardwareFrequency, filterFrequency;
 static unsigned int retunes, alerts, audioChanges, samples;
-static bool scriptedKeys, heldPtt, speaker;
+static bool scriptedKeys, heldPtt, speaker, batteryShutdown;
 static int16_t rssi = -120;
 
 static bool GPIO_IsPttPressed(void)
@@ -67,7 +67,13 @@ void BACKLIGHT_TurnOn(void) {}
 void BACKLIGHT_TurnOff(void) {}
 void BACKLIGHT_Update(void) {}
 void BATTERY_GetReadings(bool show) { (void)show; }
-void BATTERY_TimeSlice500ms(void) {}
+void BATTERY_TimeSlice500ms(void)
+{
+    if (gLowBattery && !gLowBatteryConfirmed)
+        BK4819_SetAF(BK4819_AF_MUTE);
+    if (batteryShutdown)
+        gReducedService = true;
+}
 void ST7565_BlitStatusLine(void) {}
 void ST7565_BlitFullScreen(void) {}
 void UI_DisplayClear(void) { memset(gFrameBuffer, 0, sizeof(gFrameBuffer)); }
@@ -253,6 +259,16 @@ static void test_frequency_and_audio(void)
     audioChanges = 0;
     audio();
     assert(audioChanges == 1 && speaker);
+    g.af = BK4819_AF_BASEBAND2;
+    gLowBattery = true;
+    battery_tick();
+    assert(speaker && audioChanges == 1);
+    assert(((regs[BK4819_REG_47] >> 8) & 0xFu) == g.af);
+    batteryShutdown = true;
+    battery_tick();
+    assert(gReducedService && ((regs[BK4819_REG_47] >> 8) & 0xFu) == BK4819_AF_MUTE);
+    batteryShutdown = gLowBattery = false;
+    gReducedService = 0;
     rssi = -120;
     for (unsigned int i = 0; i < 4; i++)
         audio();

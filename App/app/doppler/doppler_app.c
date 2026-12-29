@@ -302,6 +302,9 @@ static void battery_tick(void)
         BATTERY_GetReadings(true);
     }
     BATTERY_TimeSlice500ms();
+    // The warning beep leaves the AF muted even when the modal squelch is still open.
+    if (gLowBattery && !gLowBatteryConfirmed && gEnableSpeaker && !gReducedService)
+        BK4819_SetAF(g.af);
     if (gBacklightCountdown_500ms && --gBacklightCountdown_500ms == 0)
         BACKLIGHT_TurnOff();
 }
