@@ -77,7 +77,7 @@
 #define SUBV(en, cn) (en)
 #endif
 
-#ifdef ENABLE_FEAT_F4HWN
+#if defined(ENABLE_FEAT_F4HWN) && defined(ENABLE_CHINESE)
 #include "../driver/py25q16.h"
 #endif
 
@@ -114,7 +114,7 @@ static uint8_t CH_mem_blk_y0(void)
     const unsigned pad = (avail > block_h) ? ((avail - block_h) / 2u) : 0u;
     return (uint8_t)(top + pad);
 }
-/* SysInf (MENU_VOL): line height for stacking — Han uses 12px band, ASCII small 7px */
+/* Mixed menu values use a 12px band for Han and 7px for ASCII. */
 static uint8_t VOL_line_band_height(const char *line)
 {
     const char *p = line;
@@ -176,195 +176,6 @@ static void UI_MENU_GetMemPercents(uint16_t *flash_percent_x10, uint16_t *sram_p
     *sram_percent_x10 = sram_result;
 }
 
-static uint8_t UI_MENU_GetRowPixelStart(const uint8_t row)
-{
-    uint16_t row_pixel_start = 0u;
-    uint8_t pixel_start = 0u;
-
-    row_pixel_start = (uint16_t)row * 8u;
-    if (row_pixel_start > 63u)
-    {
-        row_pixel_start = 63u;
-    }
-    pixel_start = (uint8_t)row_pixel_start;
-    return pixel_start;
-}
-
-#ifdef ENABLE_FEAT_F4HWN
-/* SysInf pages share this body layout: 3×8px slots from MENU_VALUE_ROW(1).
- * CN first-line print Y is shifted up 3px (12px Han drawn into an 8px slot). */
-static void UI_MENU_SysInfBodyLineYs(
-    uint8_t level2_down, uint8_t level3_down,
-    uint8_t *line1_print_y0, uint8_t *line1_print_y1,
-    uint8_t *line2_y0, uint8_t *line2_y1,
-    uint8_t *line3_y0, uint8_t *line3_y1)
-{
-    const uint8_t up_offset = 5u;
-    const uint8_t gap = 3u;
-    const uint8_t height = 8u;
-    const uint8_t safe_top = 20u;
-    const uint8_t cn_extra_up = 3u;
-    uint8_t y0;
-    uint8_t y1;
-
-    y0 = UI_MENU_GetRowPixelStart(MENU_VALUE_ROW(1));
-    if (y0 >= up_offset)
-    {
-        y0 = (uint8_t)(y0 - up_offset);
-    }
-    else
-    {
-        y0 = 0u;
-    }
-    y1 = (uint8_t)(y0 + height - 1u);
-    y0 = (uint8_t)(y0 + level2_down + level3_down);
-    y1 = (uint8_t)(y1 + level2_down + level3_down);
-    if (gIsInSubMenu && y0 < safe_top)
-    {
-        y0 = safe_top;
-        y1 = (uint8_t)(y0 + height - 1u);
-    }
-
-    *line2_y0 = (uint8_t)(y1 + 1u + gap);
-    *line2_y1 = (uint8_t)(*line2_y0 + height - 1u);
-    if (line3_y0 != NULL && line3_y1 != NULL)
-    {
-        *line3_y0 = (uint8_t)(*line2_y1 + 1u + gap);
-        *line3_y1 = (uint8_t)(*line3_y0 + height - 1u);
-    }
-
-    *line1_print_y0 = y0;
-    *line1_print_y1 = y1;
-#ifdef ENABLE_CHINESE
-    if (gUiLanguage == UI_LANGUAGE_CN)
-    {
-        if (*line1_print_y0 >= cn_extra_up)
-        {
-            *line1_print_y0 = (uint8_t)(*line1_print_y0 - cn_extra_up);
-        }
-        else
-        {
-            *line1_print_y0 = 0u;
-        }
-        *line1_print_y1 = (uint8_t)(*line1_print_y0 + height - 1u);
-    }
-#endif
-}
-#endif
-
-static void UI_MENU_FormatBuildDateSlash(char *date_output, const size_t output_size)
-{
-    int month_number = 0;
-    int day_tens = 0;
-    int day_units = 0;
-    int year_thousands = 0;
-    int year_hundreds = 0;
-    int year_tens = 0;
-    int year_units = 0;
-    int day_number = 0;
-
-    if (date_output == NULL || output_size < 11u)
-    {
-        return;
-    }
-
-    if (strncmp(BuildDate + 0, "Jan", 3u) == 0)
-    {
-        month_number = 1;
-    }
-    else if (strncmp(BuildDate + 0, "Feb", 3u) == 0)
-    {
-        month_number = 2;
-    }
-    else if (strncmp(BuildDate + 0, "Mar", 3u) == 0)
-    {
-        month_number = 3;
-    }
-    else if (strncmp(BuildDate + 0, "Apr", 3u) == 0)
-    {
-        month_number = 4;
-    }
-    else if (strncmp(BuildDate + 0, "May", 3u) == 0)
-    {
-        month_number = 5;
-    }
-    else if (strncmp(BuildDate + 0, "Jun", 3u) == 0)
-    {
-        month_number = 6;
-    }
-    else if (strncmp(BuildDate + 0, "Jul", 3u) == 0)
-    {
-        month_number = 7;
-    }
-    else if (strncmp(BuildDate + 0, "Aug", 3u) == 0)
-    {
-        month_number = 8;
-    }
-    else if (strncmp(BuildDate + 0, "Sep", 3u) == 0)
-    {
-        month_number = 9;
-    }
-    else if (strncmp(BuildDate + 0, "Oct", 3u) == 0)
-    {
-        month_number = 10;
-    }
-    else if (strncmp(BuildDate + 0, "Nov", 3u) == 0)
-    {
-        month_number = 11;
-    }
-    else if (strncmp(BuildDate + 0, "Dec", 3u) == 0)
-    {
-        month_number = 12;
-    }
-    else
-    {
-        strcpy(date_output, BuildDate);
-        return;
-    }
-
-    if (BuildDate[4] == ' ')
-    {
-        day_tens = 0;
-    }
-    else
-    {
-        if (BuildDate[4] < '0' || BuildDate[4] > '9')
-        {
-            strcpy(date_output, BuildDate);
-            return;
-        }
-        day_tens = BuildDate[4] - '0';
-    }
-
-    if (BuildDate[5] < '0' || BuildDate[5] > '9' ||
-        BuildDate[7] < '0' || BuildDate[7] > '9' ||
-        BuildDate[8] < '0' || BuildDate[8] > '9' ||
-        BuildDate[9] < '0' || BuildDate[9] > '9' ||
-        BuildDate[10] < '0' || BuildDate[10] > '9')
-    {
-        strcpy(date_output, BuildDate);
-        return;
-    }
-
-    day_units = BuildDate[5] - '0';
-    year_thousands = BuildDate[7] - '0';
-    year_hundreds = BuildDate[8] - '0';
-    year_tens = BuildDate[9] - '0';
-    year_units = BuildDate[10] - '0';
-    day_number = day_tens * 10 + day_units;
-
-    date_output[0] = (char)('0' + year_thousands);
-    date_output[1] = (char)('0' + year_hundreds);
-    date_output[2] = (char)('0' + year_tens);
-    date_output[3] = (char)('0' + year_units);
-    date_output[4] = '/';
-    date_output[5] = (char)('0' + (month_number / 10));
-    date_output[6] = (char)('0' + (month_number % 10));
-    date_output[7] = '/';
-    date_output[8] = (char)('0' + (day_number / 10));
-    date_output[9] = (char)('0' + (day_number % 10));
-    date_output[10] = '\0';
-}
 #endif
 
 #ifdef ENABLE_CHINESE_ONLY
@@ -1300,10 +1111,6 @@ static void UI_MENU_DrawCccMenuChrome(const t_menu_item *item)
     const char *title = UI_MENU_GetMenuTitle(item);
 
 #ifdef ENABLE_CHINESE
-    if (item != NULL && item->menu_id == MENU_VOL && gUiLanguage == UI_LANGUAGE_CN)
-    {
-        title = "\xe7\xb3\xbb\xe7\xbb\x9f\xe4\xbf\xa1\xe6\x81\xaf<\xe5\x8f\xae\xe5\x92\x9a\xe9\xb8\xa1>";
-    }
     /* Title band; x=10 leaves room for arrow indicator + 3px gap */
     UI_PrintStringSmallAtPixel(title, 10, 10, 11, 18, 0u);
 #else
@@ -1396,39 +1203,6 @@ static void UI_MENU_DrawLauncherDisplay40(uint8_t x, uint8_t y)
     UI_DrawRectangleBuffer(gFrameBuffer, x + 34u, y + 22u, x + 36u, y + 25u, true);
 }
 
-static void UI_MENU_DrawLauncherAbout40(uint8_t x, uint8_t y)
-{
-    const int16_t cx = (int16_t)x + 24;
-    const int16_t cy = (int16_t)y + 18;
-
-    // Outer circle ring
-    for (int16_t yy = -16; yy <= 16; yy++)
-        for (int16_t xx = -16; xx <= 16; xx++)
-        {
-            const int32_t r2 = xx * xx + yy * yy;
-            if (r2 <= (16 * 16) && r2 >= (13 * 13))
-                PutPixel((uint8_t)(cx + xx), (uint8_t)(cy + yy), true);
-        }
-
-    // Exclamation mark dot (upper), separated from stem.
-    for (int16_t yy = -2; yy <= 2; yy++)
-        for (int16_t xx = -2; xx <= 2; xx++)
-            if ((xx * xx + yy * yy) <= 4)
-                PutPixel((uint8_t)(cx + xx), (uint8_t)(y + 10 + yy), true);
-
-    // Stem (lower) with rounded ends and explicit gap from dot.
-    for (uint8_t yy = 18; yy <= 28; yy++)
-        for (uint8_t xx = 22; xx <= 26; xx++)
-            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), true);
-    for (int16_t yy = -2; yy <= 2; yy++)
-        for (int16_t xx = -2; xx <= 2; xx++)
-            if ((xx * xx + yy * yy) <= 4)
-            {
-                PutPixel((uint8_t)(x + 24 + xx), (uint8_t)(y + 18 + yy), true);
-                PutPixel((uint8_t)(x + 24 + xx), (uint8_t)(y + 28 + yy), true);
-            }
-}
-
 static void UI_MENU_DrawLauncherPage(void)
 {
     static const char * const names_en[] = {"Channel", "Settings", "Display", "Other", "About"};
@@ -1464,11 +1238,7 @@ static void UI_MENU_DrawLauncherPage(void)
     {
         UI_MENU_DrawLauncherOther40(icon_left, icon_top);
     }
-    else if (idx == 4)
-    {
-        UI_MENU_DrawLauncherAbout40(icon_left, icon_top);
-    }
-    else
+    else if (idx != 4)
     {
         UI_DrawRectangleBuffer(gFrameBuffer, icon_left + 5, icon_top + 5, icon_left + 34, icon_top + 34, true);
     }
@@ -1483,12 +1253,13 @@ static void UI_MENU_DrawLauncherPage(void)
         {
 #ifdef ENABLE_CHINESE
             if (gUiLanguage == UI_LANGUAGE_CN)
-                UI_PrintStringSmallAtPixel(label, 0, LCD_WIDTH - 1, 47, 62, 0u);
+                UI_PrintStringSmallAtPixel(label, 0, LCD_WIDTH - 1, idx == 4 ? 26 : 47, idx == 4 ? 41 : 62, 0u);
             else
 #endif
             {
-                UI_PrintString(label, 0, LCD_WIDTH - 1, 5, 8);
-                UI_PrintString(label, 1, LCD_WIDTH - 1, 5, 8);
+                const uint8_t label_row = idx == 4 ? 2 : 5;
+                UI_PrintString(label, 0, LCD_WIDTH - 1, label_row, 8);
+                UI_PrintString(label, 1, LCD_WIDTH - 1, label_row, 8);
             }
         }
     }
@@ -1628,24 +1399,36 @@ void UI_DisplayMenu(void)
         /* Unified view: browse mode — title + arrow on title + index */
         const uint8_t actual_idx = UI_MENU_GetActualIndexFromCursor((uint8_t)gMenuCursor);
         UI_MENU_DrawCccMenuChrome(&MenuList[actual_idx]);
-        UI_MENU_DrawArrowIndicator(1, 4);    /* arrow before title, down 2px from y=2 */
         if (UI_MENU_GetCurrentMenuId() != MENU_VOL)
         {
+            UI_MENU_DrawArrowIndicator(1, 4);
             sprintf(String, "%u/%u", (unsigned)(1u + (unsigned)gMenuCursor), (unsigned)menu_count);
             DualVfoU8g2_DrawSmallText(String, 109, 4, true);
         }
+#ifndef ENABLE_FEAT_F4HWN
+        else
+        {
+            UI_MENU_DrawArrowIndicator(1, 4);
+        }
+#endif
     }
     else if (gIsInSubMenu && menu_count >= 1u)
     {
         /* Unified view: edit mode — title + arrow on value + index */
         const uint8_t actual_idx = UI_MENU_GetActualIndexFromCursor((uint8_t)gMenuCursor);
         UI_MENU_DrawCccMenuChrome(&MenuList[actual_idx]);
-        UI_MENU_DrawArrowIndicator(1, 20);   /* arrow before value area */
         if (UI_MENU_GetCurrentMenuId() != MENU_VOL)
         {
+            UI_MENU_DrawArrowIndicator(1, 20);
             sprintf(String, "%u/%u", (unsigned)(1u + (unsigned)gMenuCursor), (unsigned)menu_count);
             DualVfoU8g2_DrawSmallText(String, 109, 4, true);
         }
+#ifndef ENABLE_FEAT_F4HWN
+        else
+        {
+            UI_MENU_DrawArrowIndicator(1, 20);
+        }
+#endif
     }
 
     // **************
@@ -2283,421 +2066,40 @@ void UI_DisplayMenu(void)
 
         case MENU_VOL:
 #ifdef ENABLE_FEAT_F4HWN
-        {
-            uint8_t page = (uint8_t)gSubMenuSelection;
-            /* Unified view: always use Level-3 style offset, same for browse and edit */
-            uint8_t level3_value_down_offset_pixels = 9u;
-            const uint8_t level2_value_down_offset_pixels = 0u; /* unused in unified view, kept for compatibility */
-
-            if (page == 0u)
+            if (gSubMenuSelection == 1)
             {
-                uint8_t info_line2_y_start = 0u;
-                uint8_t info_line2_y_end = 0u;
-                uint8_t info_line3_y_start = 0u;
-                uint8_t info_line3_y_end = 0u;
-                uint8_t info_line1_print_y_start = 0u;
-                uint8_t info_line1_print_y_end = 0u;
-
-                /* Unified view: always clear edit tag, content is shown in the value area */
-                edit[0] = '\0';
-                UI_MENU_SysInfBodyLineYs(
-                    level2_value_down_offset_pixels, level3_value_down_offset_pixels,
-                    &info_line1_print_y_start, &info_line1_print_y_end,
-                    &info_line2_y_start, &info_line2_y_end,
-                    &info_line3_y_start, &info_line3_y_end);
-
-                UI_PrintStringSmallAtPixel(SUBV("Dondji", "叮咚鸡"), menu_value_x1, menu_item_x2, info_line1_print_y_start, info_line1_print_y_end, 0u);
-                UI_PrintStringSmallAtPixel(VERSION_STRING_2, menu_value_x1, menu_item_x2, info_line2_y_start, info_line2_y_end, 0u);
-                UI_PrintStringSmallAtPixel("BD1AHN", menu_value_x1, menu_item_x2, info_line3_y_start, info_line3_y_end, 0u);
-                String[0] = '\0';
-                already_printed = true;
-                break;
-            }
-
-            if (page == 1u)
-            {
-                uint8_t info_line2_y_start = 0u;
-                uint8_t info_line2_y_end = 0u;
-                uint8_t info_label_print_y_start = 0u;
-                uint8_t info_label_print_y_end = 0u;
-                char build_date_slash[16];
-
-                UI_MENU_FormatBuildDateSlash(build_date_slash, sizeof(build_date_slash));
-
-                UI_MENU_SysInfBodyLineYs(
-                    level2_value_down_offset_pixels, level3_value_down_offset_pixels,
-                    &info_label_print_y_start, &info_label_print_y_end,
-                    &info_line2_y_start, &info_line2_y_end,
-                    NULL, NULL);
-
-                UI_PrintStringSmallAtPixel(SUBV("BUILD", "打包时间"), menu_value_x1, menu_item_x2, info_label_print_y_start, info_label_print_y_end, 0u);
-                UI_PrintStringSmallAtPixel(build_date_slash, menu_value_x1, menu_item_x2, info_line2_y_start, info_line2_y_end, 0u);
-                if (level2_value_down_offset_pixels > 0u)
-                {
-                    uint8_t build_commit_y_start = UI_MENU_GetRowPixelStart(MENU_VALUE_ROW(5));
-                    uint8_t build_commit_y_end = (uint8_t)(build_commit_y_start + 7u);
-                    build_commit_y_start = (uint8_t)(build_commit_y_start + level2_value_down_offset_pixels);
-                    build_commit_y_end = (uint8_t)(build_commit_y_end + level2_value_down_offset_pixels);
-                    UI_PrintStringSmallAtPixel(BuildCommit, menu_value_x1, menu_item_x2, build_commit_y_start, build_commit_y_end, 0u);
-                }
-                else if (level3_value_down_offset_pixels > 0u)
-                {
-                    uint8_t build_commit_y_start = UI_MENU_GetRowPixelStart(MENU_VALUE_ROW(5));
-                    uint8_t build_commit_y_end = (uint8_t)(build_commit_y_start + 7u);
-                    build_commit_y_start = (uint8_t)(build_commit_y_start + level3_value_down_offset_pixels);
-                    build_commit_y_end = (uint8_t)(build_commit_y_end + level3_value_down_offset_pixels);
-                    UI_PrintStringSmallAtPixel(BuildCommit, menu_value_x1, menu_item_x2, build_commit_y_start, build_commit_y_end, 0u);
-                }
-                else
-                {
-                    UI_PrintStringSmallNormal(BuildCommit, menu_value_x1, menu_item_x2, MENU_VALUE_ROW(5));
-                }
-                already_printed = true;
-                break;
-            }
-
-            if (page == 2u)
-            {
-                uint8_t info_line2_y_start = 0u;
-                uint8_t info_line2_y_end = 0u;
-                uint8_t info_line3_y_start = 0u;
-                uint8_t info_line3_y_end = 0u;
-                uint8_t info_label_print_y_start = 0u;
-                uint8_t info_label_print_y_end = 0u;
-                uint16_t flash_percent_x10 = 0u;
-                uint16_t sram_percent_x10 = 0u;
-
+                uint16_t flash_percent_x10, sram_percent_x10;
                 UI_MENU_GetMemPercents(&flash_percent_x10, &sram_percent_x10);
 
-                UI_MENU_SysInfBodyLineYs(
-                    level2_value_down_offset_pixels, level3_value_down_offset_pixels,
-                    &info_label_print_y_start, &info_label_print_y_end,
-                    &info_line2_y_start, &info_line2_y_end,
-                    &info_line3_y_start, &info_line3_y_end);
-
-                UI_PrintStringSmallAtPixel(SUBV("MEMORY", "存储占比"), menu_value_x1, menu_item_x2, info_label_print_y_start, info_label_print_y_end, 0u);
+                snprintf(String, sizeof(String), "Built %.11s", BuildDate);
+                UI_PrintStringSmallNormal(String, 0, LCD_WIDTH - 1, 2);
                 sprintf(String, "FLASH %u.%u%%", flash_percent_x10 / 10u, flash_percent_x10 % 10u);
-                UI_PrintStringSmallAtPixel(String, menu_value_x1, menu_item_x2, info_line2_y_start, info_line2_y_end, 0u);
-                sprintf(String, "SRAM  %u.%u%%", sram_percent_x10 / 10u, sram_percent_x10 % 10u);
-                UI_PrintStringSmallAtPixel(String, menu_value_x1, menu_item_x2, info_line3_y_start, info_line3_y_end, 0u);
-                already_printed = true;
-                break;
-            }
-
-            if (page == 3u)
-            {
-                uint8_t page4_line1_y0 = 0u;
-                uint8_t page4_line1_y1 = 0u;
-                uint8_t page4_line2_y0 = 0u;
-                uint8_t page4_line2_y1 = 0u;
-                uint8_t page4_line3_y0 = 0u;
-                uint8_t page4_line3_y1 = 0u;
-                uint32_t font_total_bytes = 0u;
-                uint32_t kb_x10 = 0u;
-                unsigned int kb_int_part = 0u;
-                unsigned int kb_frac_part = 0u;
-                uint8_t ver_byte = 0u;
-                uint16_t probe_words[2];
-                bool font_spi_ok = false;
-
-                font_total_bytes = (uint32_t)CN_FONT_VERSION_OFFSET + 1u;
-                kb_x10 = (font_total_bytes * 10u) / 1024u;
-                kb_int_part = (unsigned int)(kb_x10 / 10u);
-                kb_frac_part = (unsigned int)(kb_x10 % 10u);
-
-                PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE + CN_FONT_VERSION_OFFSET, &ver_byte, 1);
-                PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE, (uint8_t *)probe_words, 4);
-                if (ver_byte == CN_FONT_VERSION && probe_words[0] == 0x1100 && probe_words[1] == 0x2100)
-                {
-                    font_spi_ok = true;
-                }
-                else
-                {
-                    font_spi_ok = false;
-                }
-
-                /* 第四页：第一行菜单名带之下留 2px，再排三等分槽位（须与左栏/顶栏标题带一致） */
-                {
-                    uint8_t page4_band_y_top = 0u;
-                    uint8_t page4_band_y_bot = 0u;
-                    uint8_t page4_menu_title_bottom_y = 0u;
-                    const unsigned int page4_gap_below_menu_title_px = 2u;
-                    unsigned int page4_band_avail_h = 0u;
-                    unsigned int page4_slot_h0 = 0u;
-                    unsigned int page4_slot_h1 = 0u;
-                    unsigned int page4_slot_h2 = 0u;
-                    unsigned int page4_slots_total_h = 0u;
-                    unsigned int page4_rem_h = 0u;
-                    unsigned int page4_y_cursor = 0u;
-
-                    /* Unified view: always use full-width layout positioning */
-                    {
-                        /* UI_MENU_DrawCccMenuChrome：标题 PrintStringSmallAtPixel(..., 11, 18, ...) */
-                        page4_menu_title_bottom_y = 18u;
-                        page4_band_y_bot = 63u;
-                    }
-                    page4_band_y_top = (uint8_t)((unsigned int)page4_menu_title_bottom_y + 1u
-                                                + page4_gap_below_menu_title_px);
-                    page4_band_avail_h =
-                        (unsigned int)page4_band_y_bot - (unsigned int)page4_band_y_top + 1u;
-                    /* 用于三等分的有效高度少 1px，三行整体收紧，行间距缩小 */
-                    {
-                        const unsigned int page4_row_spacing_shrink_px = 1u;
-
-                        page4_slots_total_h = page4_band_avail_h;
-                        if (page4_slots_total_h > page4_row_spacing_shrink_px)
-                        {
-                            page4_slots_total_h =
-                                page4_slots_total_h - page4_row_spacing_shrink_px;
-                        }
-                    }
-                    page4_slot_h0 = page4_slots_total_h / 3u;
-                    page4_slot_h1 = page4_slots_total_h / 3u;
-                    page4_slot_h2 = page4_slots_total_h / 3u;
-                    page4_rem_h =
-                        page4_slots_total_h - page4_slot_h0 - page4_slot_h1 - page4_slot_h2;
-                    if (page4_rem_h > 0u)
-                    {
-                        page4_slot_h0 = page4_slot_h0 + 1u;
-                        page4_rem_h = page4_rem_h - 1u;
-                    }
-                    if (page4_rem_h > 0u)
-                    {
-                        page4_slot_h1 = page4_slot_h1 + 1u;
-                        page4_rem_h = page4_rem_h - 1u;
-                    }
-                    if (page4_rem_h > 0u)
-                    {
-                        page4_slot_h2 = page4_slot_h2 + 1u;
-                    }
-                    page4_y_cursor = (unsigned int)page4_band_y_top;
-                    page4_line1_y0 = (uint8_t)page4_y_cursor;
-                    page4_y_cursor = page4_y_cursor + page4_slot_h0;
-                    page4_line1_y1 = (uint8_t)(page4_y_cursor - 1u);
-                    page4_line2_y0 = (uint8_t)page4_y_cursor;
-                    page4_y_cursor = page4_y_cursor + page4_slot_h1;
-                    page4_line2_y1 = (uint8_t)(page4_y_cursor - 1u);
-                    page4_line3_y0 = (uint8_t)page4_y_cursor;
-                    page4_y_cursor = page4_y_cursor + page4_slot_h2;
-                    page4_line3_y1 = (uint8_t)(page4_y_cursor - 1u);
-
-                    /* 第一行整体下移 2px，第二行整体下移 1px（相对第三行） */
-                    {
-                        const uint8_t page4_line1_down_px = 2u;
-                        const uint8_t page4_line2_down_px = 1u;
-
-                        page4_line1_y0 =
-                            (uint8_t)((unsigned int)page4_line1_y0 + (unsigned int)page4_line1_down_px);
-                        page4_line1_y1 =
-                            (uint8_t)((unsigned int)page4_line1_y1 + (unsigned int)page4_line1_down_px);
-                        page4_line2_y0 =
-                            (uint8_t)((unsigned int)page4_line2_y0 + (unsigned int)page4_line2_down_px);
-                        page4_line2_y1 =
-                            (uint8_t)((unsigned int)page4_line2_y1 + (unsigned int)page4_line2_down_px);
-                    }
-                }
-
-                {
-                    const char *page4_label_line1 = SUBV("Font", "\xe5\xad\x97\xe5\xba\x93");
-                    const char *page4_label_line2 = SUBV("Glyphs", "\xe5\xad\x97\xe6\x95\xb0");
-                    const char *page4_label_line3 = SUBV("SPI", "\xe6\xa0\xa1\xe9\xaa\x8c");
-                    char page4_value_line1[20];
-                    char page4_value_line2[12];
-                    char page4_value_line3[12];
-                    size_t page4_label_w1_px = 0u;
-                    size_t page4_label_w2_px = 0u;
-                    size_t page4_label_w3_px = 0u;
-                    size_t page4_value_w1_px = 0u;
-                    size_t page4_value_w2_px = 0u;
-                    size_t page4_value_w3_px = 0u;
-                    size_t page4_max_label_w_px = 0u;
-                    size_t page4_max_value_w_px = 0u;
-                    unsigned int page4_block_w_px = 0u;
-                    unsigned int page4_pane_w_px = 0u;
-                    unsigned int page4_block_start_x_px = 0u;
-                    unsigned int page4_value_col_left_x_px = 0u;
-                    const unsigned int page4_label_value_gap_px = 8u;
-                    uint8_t page4_draw_x = 0u;
-
+                UI_PrintStringSmallNormal(String, 0, LCD_WIDTH - 1, 3);
+                sprintf(String, "RAM %u.%u%%", sram_percent_x10 / 10u, sram_percent_x10 % 10u);
+                UI_PrintStringSmallNormal(String, 0, LCD_WIDTH - 1, 4);
+                sprintf(String, "%u.%02uV %u%%", gBatteryVoltageAverage / 100u,
+                        gBatteryVoltageAverage % 100u, BATTERY_VoltsToPercent(gBatteryVoltageAverage));
+                UI_PrintStringSmallNormal(String, 0, LCD_WIDTH - 1, 5);
 #ifdef ENABLE_CHINESE
-                    if (gUiLanguage == UI_LANGUAGE_CN)
-                    {
-                        sprintf(page4_value_line1, "%u.%uK", kb_int_part, kb_frac_part);
-                    }
-                    else
+                uint8_t font_version;
+                uint16_t probe[2];
+                PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE + CN_FONT_VERSION_OFFSET, &font_version, sizeof(font_version));
+                PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE, probe, sizeof(probe));
+                const bool font_ok = font_version == CN_FONT_VERSION && probe[0] == 0x1100 && probe[1] == 0x2100;
+                UI_PrintStringSmallNormal(font_ok ? "CN Font OK" : "CN Font Error", 0, LCD_WIDTH - 1, 6);
+#else
+                UI_PrintStringSmallNormal(gSubMenu_BATTYP[gEeprom.BATTERY_TYPE], 0, LCD_WIDTH - 1, 6);
 #endif
-                    {
-                        sprintf(page4_value_line1, "%u.%uKB", kb_int_part, kb_frac_part);
-                    }
-                    sprintf(page4_value_line2, "%u", (unsigned int)CN_FONT_CHAR_COUNT);
-#ifdef ENABLE_CHINESE
-                    if (gUiLanguage == UI_LANGUAGE_CN)
-                    {
-                        if (font_spi_ok)
-                        {
-                            strcpy(page4_value_line3, "\xe9\x80\x9a\xe8\xbf\x87");
-                        }
-                        else
-                        {
-                            strcpy(page4_value_line3, "\xe5\xbc\x82\xe5\xb8\xb8");
-                        }
-                    }
-                    else
-#endif
-                    {
-                        if (font_spi_ok)
-                        {
-                            strcpy(page4_value_line3, "OK");
-                        }
-                        else
-                        {
-                            strcpy(page4_value_line3, "Bad");
-                        }
-                    }
-
-                    page4_label_w1_px = UI_SmallStringPixelWidth(page4_label_line1);
-                    page4_label_w2_px = UI_SmallStringPixelWidth(page4_label_line2);
-                    page4_label_w3_px = UI_SmallStringPixelWidth(page4_label_line3);
-                    page4_value_w1_px = UI_SmallStringPixelWidth(page4_value_line1);
-                    page4_value_w2_px = UI_SmallStringPixelWidth(page4_value_line2);
-                    page4_value_w3_px = UI_SmallStringPixelWidth(page4_value_line3);
-
-                    page4_max_label_w_px = page4_label_w1_px;
-                    if (page4_label_w2_px > page4_max_label_w_px)
-                    {
-                        page4_max_label_w_px = page4_label_w2_px;
-                    }
-                    if (page4_label_w3_px > page4_max_label_w_px)
-                    {
-                        page4_max_label_w_px = page4_label_w3_px;
-                    }
-                    page4_max_value_w_px = page4_value_w1_px;
-                    if (page4_value_w2_px > page4_max_value_w_px)
-                    {
-                        page4_max_value_w_px = page4_value_w2_px;
-                    }
-                    if (page4_value_w3_px > page4_max_value_w_px)
-                    {
-                        page4_max_value_w_px = page4_value_w3_px;
-                    }
-
-                    page4_block_w_px = (unsigned int)page4_max_label_w_px + page4_label_value_gap_px
-                                       + (unsigned int)page4_max_value_w_px;
-                    page4_pane_w_px = (unsigned int)menu_item_x2 - (unsigned int)menu_value_x1 + 1u;
-                    page4_block_start_x_px = (unsigned int)menu_value_x1;
-                    if (page4_block_w_px <= page4_pane_w_px)
-                    {
-                        page4_block_start_x_px =
-                            (unsigned int)menu_value_x1 + (page4_pane_w_px - page4_block_w_px) / 2u;
-                    }
-                    page4_value_col_left_x_px =
-                        page4_block_start_x_px + (unsigned int)page4_max_label_w_px + page4_label_value_gap_px;
-
-                    page4_draw_x = (uint8_t)page4_block_start_x_px;
-                    /* latin_down_when_mixed=0：标签与数值分两趟绘制，数值串纯英文/数字时在本行槽内垂直居中 */
-                    UI_PrintStringSmallAtPixel(page4_label_line1, page4_draw_x, page4_draw_x,
-                                               page4_line1_y0, page4_line1_y1, 0u);
-                    {
-                        const unsigned int page4_line1_value_nudge_right_px = 5u;
-                        unsigned int page4_value1_draw_x = 0u;
-
-                        page4_value1_draw_x = page4_value_col_left_x_px
-                                              + (unsigned int)page4_max_value_w_px
-                                              - (unsigned int)page4_value_w1_px
-                                              + page4_line1_value_nudge_right_px;
-                        page4_draw_x = (uint8_t)page4_value1_draw_x;
-                    }
-                    UI_PrintStringSmallAtPixel(page4_value_line1, page4_draw_x, page4_draw_x,
-                                               page4_line1_y0, page4_line1_y1, 0u);
-
-                    page4_draw_x = (uint8_t)page4_block_start_x_px;
-                    UI_PrintStringSmallAtPixel(page4_label_line2, page4_draw_x, page4_draw_x,
-                                               page4_line2_y0, page4_line2_y1, 0u);
-                    page4_draw_x = (uint8_t)(page4_value_col_left_x_px
-                                             + (unsigned int)page4_max_value_w_px
-                                             - (unsigned int)page4_value_w2_px);
-                    UI_PrintStringSmallAtPixel(page4_value_line2, page4_draw_x, page4_draw_x,
-                                               page4_line2_y0, page4_line2_y1, 0u);
-
-                    page4_draw_x = (uint8_t)page4_block_start_x_px;
-                    UI_PrintStringSmallAtPixel(page4_label_line3, page4_draw_x, page4_draw_x,
-                                               page4_line3_y0, page4_line3_y1, 0u);
-                    page4_draw_x = (uint8_t)(page4_value_col_left_x_px
-                                             + (unsigned int)page4_max_value_w_px
-                                             - (unsigned int)page4_value_w3_px);
-                    UI_PrintStringSmallAtPixel(page4_value_line3, page4_draw_x, page4_draw_x,
-                                               page4_line3_y0, page4_line3_y1, 0u);
-                }
-                already_printed = true;
-                break;
             }
-
-            if (page == 4u)
+            else
             {
-                const uint8_t info_line_up_offset_pixels = 5u;
-                const uint8_t info_line_gap_pixels = 3u;
-                const uint8_t info_line_height_pixels = 8u;
-                uint8_t info_line1_y_start = 0u;
-                uint8_t info_line1_y_end = 0u;
-                uint8_t info_line2_y_start = 0u;
-                uint8_t info_line2_y_end = 0u;
-
-                info_line1_y_start = UI_MENU_GetRowPixelStart(MENU_VALUE_ROW(1));
-                if (info_line1_y_start >= info_line_up_offset_pixels)
-                {
-                    info_line1_y_start = (uint8_t)(info_line1_y_start - info_line_up_offset_pixels);
-                }
-                else
-                {
-                    info_line1_y_start = 0u;
-                }
-                info_line1_y_end = (uint8_t)(info_line1_y_start + info_line_height_pixels - 1u);
-                info_line1_y_start = (uint8_t)(info_line1_y_start + level2_value_down_offset_pixels);
-                info_line1_y_end = (uint8_t)(info_line1_y_end + level2_value_down_offset_pixels);
-                info_line1_y_start = (uint8_t)(info_line1_y_start + level3_value_down_offset_pixels);
-                info_line1_y_end = (uint8_t)(info_line1_y_end + level3_value_down_offset_pixels);
-
-                info_line2_y_start = (uint8_t)(info_line1_y_end + 1u + info_line_gap_pixels);
-                info_line2_y_end = (uint8_t)(info_line2_y_start + info_line_height_pixels - 1u);
-
-                UI_PrintStringSmallAtPixel("https://ethanyan6", menu_value_x1 + 5u, menu_item_x2,
-                                           info_line1_y_start, info_line1_y_end, 0u);
-                UI_PrintStringSmallAtPixel(".github.io/BD1AHN/", menu_value_x1, menu_item_x2,
-                                           info_line2_y_start, info_line2_y_end, 0u);
-                String[0] = '\0';
-                already_printed = true;
-                break;
+                UI_PrintStringSmallAtPixel("Dondji " EDITION_STRING, 0, LCD_WIDTH - 1, 24, 31, 0u);
+                UI_PrintStringSmallNormal("Peter Edition", 0, LCD_WIDTH - 1, 3);
+                UI_PrintStringSmallAtPixel(VERSION_STRING_2, 0, LCD_WIDTH - 1, 40, 47, 0u);
+                UI_PrintStringSmallNormal("(c) 2026 BD1AHN", 0, LCD_WIDTH - 1, 5);
+                UI_PrintStringSmallNormal("Apache License 2.0", 0, LCD_WIDTH - 1, 6);
             }
-#ifdef ENABLE_FEAT_F4HWN
-            if (page == 5u)
-            {
-                uint8_t info_line2_y_start = 0u;
-                uint8_t info_line2_y_end = 0u;
-                uint8_t info_line3_y_start = 0u;
-                uint8_t info_line3_y_end = 0u;
-                uint8_t info_label_print_y_start = 0u;
-                uint8_t info_label_print_y_end = 0u;
-                char val[16];
-
-                UI_MENU_SysInfBodyLineYs(
-                    level2_value_down_offset_pixels, level3_value_down_offset_pixels,
-                    &info_label_print_y_start, &info_label_print_y_end,
-                    &info_line2_y_start, &info_line2_y_end,
-                    &info_line3_y_start, &info_line3_y_end);
-
-                UI_PrintStringSmallAtPixel(SUBV("Battery", "\xe7\x94\xb5\xe6\xb1\xa0"), menu_value_x1, menu_item_x2, info_label_print_y_start, info_label_print_y_end, 0u);
-                sprintf(val, "%u.%02uV %u%%",
-                    gBatteryVoltageAverage / 100,
-                    gBatteryVoltageAverage % 100,
-                    BATTERY_VoltsToPercent(gBatteryVoltageAverage));
-                UI_PrintStringSmallAtPixel(val, menu_value_x1, menu_item_x2, info_line2_y_start, info_line2_y_end, 0u);
-                UI_PrintStringSmallAtPixel(gSubMenu_BATTYP[gEeprom.BATTERY_TYPE], menu_value_x1, menu_item_x2, info_line3_y_start, info_line3_y_end, 0u);
-
-                already_printed = true;
-                break;
-            }
-#endif
-        }
+            already_printed = true;
 #else
             sprintf(String, "%u.%02uV\n%u%%",
                 gBatteryVoltageAverage / 100, gBatteryVoltageAverage % 100,
@@ -2982,6 +2384,7 @@ void UI_DisplayMenu(void)
 #endif
             // draw the text lines
 #ifdef ENABLE_CHINESE
+#ifndef ENABLE_FEAT_F4HWN
             if (UI_MENU_GetCurrentMenuId() == MENU_VOL && len > 0)
             {
                 uint8_t yp = (uint8_t)(MENU_VALUE_ROW(1u) * 8u);
@@ -3016,8 +2419,10 @@ void UI_DisplayMenu(void)
                     lines--;
                 }
             }
-            else if (len > 0u && lines == 2u &&
-                     (UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||
+            else
+#endif
+            if (len > 0u && lines == 2u &&
+                (UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F1LONG ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2LONG ||
