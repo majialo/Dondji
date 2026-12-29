@@ -1203,6 +1203,39 @@ static void UI_MENU_DrawLauncherDisplay40(uint8_t x, uint8_t y)
     UI_DrawRectangleBuffer(gFrameBuffer, x + 34u, y + 22u, x + 36u, y + 25u, true);
 }
 
+static void UI_MENU_DrawLauncherAbout40(uint8_t x, uint8_t y)
+{
+    const int16_t cx = (int16_t)x + 24;
+    const int16_t cy = (int16_t)y + 18;
+
+    // Outer circle ring
+    for (int16_t yy = -16; yy <= 16; yy++)
+        for (int16_t xx = -16; xx <= 16; xx++)
+        {
+            const int32_t r2 = xx * xx + yy * yy;
+            if (r2 <= (16 * 16) && r2 >= (13 * 13))
+                PutPixel((uint8_t)(cx + xx), (uint8_t)(cy + yy), true);
+        }
+
+    // Exclamation mark dot (upper), separated from stem.
+    for (int16_t yy = -2; yy <= 2; yy++)
+        for (int16_t xx = -2; xx <= 2; xx++)
+            if ((xx * xx + yy * yy) <= 4)
+                PutPixel((uint8_t)(cx + xx), (uint8_t)(y + 10 + yy), true);
+
+    // Stem (lower) with rounded ends and explicit gap from dot.
+    for (uint8_t yy = 18; yy <= 28; yy++)
+        for (uint8_t xx = 22; xx <= 26; xx++)
+            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), true);
+    for (int16_t yy = -2; yy <= 2; yy++)
+        for (int16_t xx = -2; xx <= 2; xx++)
+            if ((xx * xx + yy * yy) <= 4)
+            {
+                PutPixel((uint8_t)(x + 24 + xx), (uint8_t)(y + 18 + yy), true);
+                PutPixel((uint8_t)(x + 24 + xx), (uint8_t)(y + 28 + yy), true);
+            }
+}
+
 static void UI_MENU_DrawLauncherPage(void)
 {
     static const char * const names_en[] = {"Channel", "Settings", "Display", "Other", "About"};
@@ -1238,7 +1271,11 @@ static void UI_MENU_DrawLauncherPage(void)
     {
         UI_MENU_DrawLauncherOther40(icon_left, icon_top);
     }
-    else if (idx != 4)
+    else if (idx == 4)
+    {
+        UI_MENU_DrawLauncherAbout40(icon_left, icon_top);
+    }
+    else
     {
         UI_DrawRectangleBuffer(gFrameBuffer, icon_left + 5, icon_top + 5, icon_left + 34, icon_top + 34, true);
     }
@@ -1253,13 +1290,12 @@ static void UI_MENU_DrawLauncherPage(void)
         {
 #ifdef ENABLE_CHINESE
             if (gUiLanguage == UI_LANGUAGE_CN)
-                UI_PrintStringSmallAtPixel(label, 0, LCD_WIDTH - 1, idx == 4 ? 26 : 47, idx == 4 ? 41 : 62, 0u);
+                UI_PrintStringSmallAtPixel(label, 0, LCD_WIDTH - 1, 47, 62, 0u);
             else
 #endif
             {
-                const uint8_t label_row = idx == 4 ? 2 : 5;
-                UI_PrintString(label, 0, LCD_WIDTH - 1, label_row, 8);
-                UI_PrintString(label, 1, LCD_WIDTH - 1, label_row, 8);
+                UI_PrintString(label, 0, LCD_WIDTH - 1, 5, 8);
+                UI_PrintString(label, 1, LCD_WIDTH - 1, 5, 8);
             }
         }
     }
