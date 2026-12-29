@@ -19,7 +19,6 @@
 #include "app/dtmf.h"
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #if defined(ENABLE_FMRADIO)
     #include "app/fm.h"
 #endif
@@ -159,7 +158,7 @@ void FUNCTION_Transmit()
     BK4819_DisableDTMF();
 
     MDC1200_AppDisableRx();
-    YAN_RF_DisableRx();
+    BK4819_StopTonesAndFSK();
 
 #ifdef ENABLE_DTMF_CALLING
     // clear the DTMF RX buffer

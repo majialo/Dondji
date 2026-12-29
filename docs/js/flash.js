@@ -1868,12 +1868,11 @@ const MC_FIELDS = {
       { v: 0, zh: '关', en: 'OFF' },
       { v: 1, zh: 'ROGER', en: 'ROGER' },
       { v: 2, zh: 'MDC', en: 'MDC' },
-      { v: 3, zh: 'Yan ID', en: 'Yan ID' },
       { v: 4, zh: 'Custom1', en: 'Custom1' },
       { v: 5, zh: 'Custom2', en: 'Custom2' },
       { v: 6, zh: 'Custom3', en: 'Custom3' }
     ],
-    get: function(b) { return b[0xC1] <= 6 ? b[0xC1] : 0; },
+    get: function(b) { return b[0xC1] <= 6 && b[0xC1] !== 3 ? b[0xC1] : 0; },
     set: function(b, v) { b[0xC1] = v; }
   },
   mdcid: {
@@ -2024,30 +2023,6 @@ const MC_FIELDS = {
     get: function(b) { return b[0xAE] < 41 ? b[0xAE] : 0; },
     set: function(b, v) { b[0xAE] = v; }
   },
-  yanid: {
-    zh: 'Yan ID', en: 'Yan ID', type: 'text',
-    hint: { zh: '留空禁用；1–6 位 A–Z / 0–9', en: 'empty to disable; 1-6 chars A-Z / 0-9' },
-    get: function(b) {
-      let s = '';
-      for (let i = 0; i < 6; i++) {
-        const c = b[0x88 + i];
-        if (c <= 0x20 || c >= 0x7F) break;
-        s += String.fromCharCode(c);
-      }
-      return s;
-    },
-    set: function(b, v) {
-      for (let i = 0; i < 6; i++) {
-        b[0x88 + i] = i < v.length ? v.charCodeAt(i) : 0x00;
-      }
-    }
-  },
-  yanidrx: {
-    zh: '接收 Yan ID', en: 'RX Yan ID', type: 'select', options: MC_ON_OFF,
-    visibleWhen: function(values) { return values.roger === 3; },
-    get: function(b) { return b[0x8F] === 1 ? 1 : 0; },
-    set: function(b, v) { b[0x8F] = v ? 1 : 0; }
-  },
   mdcrx: {
     zh: '接收MDC ID', en: 'RX MDC ID', type: 'select', options: MC_ON_OFF,
     get: function(b) { return b[0x8E] === 1 ? 1 : 0; },
@@ -2140,7 +2115,7 @@ const MC_FIELDS = {
    不显示：固件隐藏/排除项（信道显示、声控、电池类型、导航键、设置定时、设置音量(存于配置区外)等），
    以及按需求移除的语音、报警、音频AM预设、设置按键、设NWR。选项文案与固件 ui/menu_sub_values_cn.c 一致。 */
 const MC_FIELD_GROUPS = [
-  { zh: '设置', en: 'Settings', fields: ['sql', 'roger', 'mdcid', 'yanid', 'yanidrx', 'mdcrx', 'ste', 'rpste', 'beep', 'mic', 'k1s', 'k1l', 'k2s', 'k2l', 'keyml', 'bootsnd'] },
+  { zh: '设置', en: 'Settings', fields: ['sql', 'roger', 'mdcid', 'mdcrx', 'ste', 'rpste', 'beep', 'mic', 'k1s', 'k1l', 'k2s', 'k2l', 'keyml', 'bootsnd'] },
   { zh: '显示', en: 'Display', fields: ['lang', 'rxmode', 'ponmsg', 'boothint', 'abr', 'abrmin', 'abrmax', 'bltxrx', 'setctr', 'battxt', 'micbar', 'spdisp', 'breath'] },
   { zh: '其它', en: 'Other', fields: ['sclist', 'scpri', 'sprich1', 'sprich2', 'screv', 'autolk', 'setlck', 'tot', 'save', 'onecall', 'setpwr', 'setaudfm', 'setoff', 'setnfm'] }
 ];
@@ -2254,7 +2229,7 @@ function mcBuildForm(values) {
 }
 
 /* 固件菜单条件显隐（与 MENU_IsMenuIdExcludedFromBrowse 一致）：
-   发射尾音=Yan ID 时才显示「接收 Yan ID」；开机画面=默认时才显示「开机提示」 */
+   开机画面=默认时才显示「开机提示」 */
 function mcSyncConditionalFields(values) {
   const root = $('modifycfgForm');
   if (!root) return;
@@ -2343,12 +2318,6 @@ function mcValidate(values) {
       ? 'TX timeout must be 30-900 seconds in steps of 5'
       : '发射限时须为 30–900 秒且为 5 的倍数');
   }
-  const yanid = values.yanid;
-  if (!/^[A-Z0-9]{0,6}$/.test(yanid)) {
-    errs.push(lang === 'en'
-      ? 'Yan ID: 1-6 chars A-Z / 0-9 (empty to disable)'
-      : 'Yan ID 须为 1–6 位 A–Z / 0–9（留空禁用）');
-  }
   const mdcid = values.mdcid;
   if (!/^[0-9A-F]{1,4}$/.test(mdcid)) {
     errs.push(lang === 'en'
@@ -2433,9 +2402,6 @@ async function modifycfgWriteToDevice() {
     mcStatus((mcLang() === 'en' ? 'Validation failed: ' : '校验未通过：') + errs.join('；'), true);
     log(window.t ? window.t('logModifyCfgValidateFailed') : '配置校验未通过，未写入设备', 'error');
     return;
-  }
-  if (values.roger === 3 && values.yanid === '') {
-    log(window.t ? window.t('logModifyCfgRogerYanWarn') : '提示：发射尾音选择 Yan ID 但 Yan ID 为空，发射时将无尾音', 'warning');
   }
   isModifyCfgBusy = true;
   const readBtn = $('modifycfgReadBtn');

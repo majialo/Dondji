@@ -21,7 +21,6 @@
 #include "app/dtmf.h"
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
 #endif
@@ -939,16 +938,7 @@ void RADIO_SetupRegisters(bool switchToForeground)
     BK4819_EnableDTMF();
     InterruptMask |= BK4819_REG_3F_DTMF_5TONE_FOUND;
 
-    YAN_RF_DisableRx();
-
-    /* MDC1200 RX 为软件FFSK解调(PA4采鉴频音频), 不占用FSK modem/中断,
-       TX 侧 PlayMDC1200 自行恢复 REG_58/70 — 无需硬件 RX 拆除;
-       仅 Yan ID RX 需要硬件FSK RX 中断 */
-    if (YAN_RF_ReceiveEnabled())
-    {
-        YAN_RF_EnableRx();
-        InterruptMask |= BK4819_REG_3F_FSK_RX_SYNC | BK4819_REG_3F_FSK_RX_FINISHED | BK4819_REG_3F_FSK_FIFO_ALMOST_FULL;
-    }
+    BK4819_StopTonesAndFSK();
 
     RADIO_SetupAGC(gRxVfo->Modulation == MODULATION_AM, false);
     //RADIO_SetupAGC(false, false);

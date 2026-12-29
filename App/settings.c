@@ -100,19 +100,12 @@ void SETTINGS_InitEEPROM(void)
 
             PY25Q16_WriteBuffer(0x00A158, displayByte, sizeof(displayByte));
 
-            // 4. Reset logo lines + migrate Yan ID 0x00A0C8 → 0x00A088
+            // 4. Validate legacy logo text
 
             char logoLines[32];
             PY25Q16_ReadBuffer(0x00A0C8, logoLines, sizeof(logoLines));
 
             bool needsWrite = false;
-
-            // Migrate Yan ID: copy first 8 bytes of logo text (old yan_id) to 0x00A088
-            if (logoLines[0] > ' ' && logoLines[0] < 0x7F) {
-                PY25Q16_WriteBuffer(0x00A088, logoLines, 8);
-                logoLines[0] = 0;
-                needsWrite = true;
-            }
 
             for (int line = 0; line < 2; line++) {
                 int offset = line * 16;
@@ -313,18 +306,15 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     #ifdef ENABLE_ALARM
         gEeprom.ALARM_MODE                 = (Data[0] <  2) ? Data[0] : true;
     #endif
-    gEeprom.ROGER                          = (Data[1] <= ROGER_MODE_CUSTOM3) ? Data[1] : ROGER_MODE_OFF;
+    gEeprom.ROGER                         = (Data[1] <= ROGER_MODE_CUSTOM3 && Data[1] != ROGER_MODE_RESERVED_YAN_ID)
+                                              ? Data[1] : ROGER_MODE_OFF;
     gEeprom.REPEATER_TAIL_TONE_ELIMINATION = (Data[2] < 11) ? Data[2] : 0;
     gEeprom.TX_VFO                         = (Data[3] <  2) ? Data[3] : 0;
     gEeprom.BATTERY_TYPE                   = (Data[4] < BATTERY_TYPE_UNKNOWN) ? Data[4] : BATTERY_TYPE_1600_MAH;
 
-    // Yan ID + receive flags at 0x00A088 (migrated from 0x00A0C8 to avoid Logo text conflict)
-    PY25Q16_ReadBuffer(0x00A088, Data, 8);
-    memset(gEeprom.yan_id, 0, sizeof(gEeprom.yan_id));
-    if (Data[0] > ' ' && Data[0] < 0x7F)
-        memcpy(gEeprom.yan_id, Data, YAN_ID_LEN);
-    gEeprom.yan_id_rx = (Data[7] == 1);
-    gEeprom.mdc_id_rx = (Data[6] == 1);
+    // The other bytes in the old ID record stay reserved.
+    PY25Q16_ReadBuffer(0x00A08E, Data, 1);
+    gEeprom.mdc_id_rx = (Data[0] == 1);
 
     // 0ED0..0ED7
     PY25Q16_ReadBuffer(0x00A0A8 + 0x40, Data, 8);
@@ -1064,7 +1054,7 @@ void SETTINGS_SaveSettings(void)
     State[3] = gEeprom.TX_VFO;
     State[4] = gEeprom.BATTERY_TYPE;
 
-    // 0x0EB0 — reserved (Yan ID moved to 0x00A088; Logo text owns 0x00A0C8 now)
+    // 0x0EB0 — reserved for legacy logo text
 
     // 0x0ED0
     State = SecBuf + 0x40;
@@ -1089,11 +1079,9 @@ void SETTINGS_SaveSettings(void)
 
     PY25Q16_WriteBuffer(0x00A0A8, SecBuf, 0x50);
 
-    // Yan ID at 0x00A088
-    memcpy(SecBuf, gEeprom.yan_id, YAN_ID_LEN);
-    SecBuf[6] = gEeprom.mdc_id_rx ? 1 : 0;
-    SecBuf[7] = gEeprom.yan_id_rx ? 1 : 0;
-    PY25Q16_WriteBuffer(0x00A088, SecBuf, 8);
+    // Write only the MDC RX byte within the old ID record.
+    const uint8_t mdcRx = gEeprom.mdc_id_rx ? 1 : 0;
+    PY25Q16_WriteBuffer(0x00A08E, &mdcRx, 1);
 
     // -------------------------
     // 0f18 - 0f20

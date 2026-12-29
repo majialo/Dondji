@@ -38,7 +38,6 @@
 #include "app/menu.h"
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #include "app/scanner.h"
 #if defined(ENABLE_UART) || defined(ENABLE_USB)
     #include "app/uart.h"
@@ -771,14 +770,6 @@ static void CheckRadioInterrupts(void)
             AIRCOPY_StorePacket();
         }
 #endif
-
-        if (interrupts.fskRxSync || interrupts.fskFifoAlmostFull || interrupts.fskRxFinied)
-        {
-            /* MDC1200 RX 已改为软件FFSK解调(不占用FSK modem), 此处仅Yan ID
-               需要硬件FSK中断 */
-            if (YAN_RF_ReceiveEnabled())
-                YAN_RF_OnRadioInterrupt(interrupts.__raw);
-        }
     }
 }
 
@@ -1263,7 +1254,6 @@ void APP_TimeSlice10ms(void)
         CheckRadioInterrupts();
 
     MDC1200_AppTick10ms();
-    YAN_RF_Tick10ms();
 
     bool gUpdateDisplayCurrent = gUpdateDisplay;
     bool gUpdateStatusCurrent  = gUpdateStatus;
@@ -1509,7 +1499,6 @@ void APP_TimeSlice500ms(void)
 #endif
 
     MDC1200_AppTick500ms();
-    YAN_RF_Tick500ms();
 
     // Skipped authentic device check
 

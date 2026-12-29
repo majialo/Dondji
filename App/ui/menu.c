@@ -440,8 +440,6 @@ const t_menu_item MenuList[] =
 #endif
     MENU_ENTRY("Roger", MENU_ROGER),
     MENU_ENTRY("MDC ID", MENU_MDC_ID),
-    MENU_ENTRY("Yan ID", MENU_YAN_ID),
-    MENU_ENTRY("Yan Rx", MENU_YAN_ID_RX),
     MENU_ENTRY("MDC Rx", MENU_MDC_ID_RX),
     MENU_ENTRY("STE", MENU_STE),
     MENU_ENTRY("RP STE", MENU_RP_STE),
@@ -632,7 +630,6 @@ const char gSubMenu_ROGER[][8] =
     "OFF",
     "ROGER",
     "MDC",
-    "Yan ID",
     "Custom1",
     "Custom2",
     "Custom3"
@@ -956,7 +953,7 @@ static void UI_MENU_DrawMemNameSymbolSixPack(unsigned int x1, unsigned int x2)
 }
 
 #ifdef ENABLE_CHINESE
-/* 命名信道 / Yan ID 编辑页（中/英共用；拼音/汉字条仅中文语言） */
+/* 命名信道 / MDC ID 编辑页（中/英共用；拼音/汉字条仅中文语言） */
 static void UI_MENU_DrawMemNameEdit(unsigned int sub_val_x1, unsigned int candidate_x1, unsigned int sub_val_x2, size_t max_b)
 {
     const uint8_t y_mode = 20u;
@@ -2750,32 +2747,19 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_MDC_ID:
-        case MENU_YAN_ID:
             if (gIsInSubMenu && edit_index >= 0)
             {
                 unsigned int sub_val_x1 = menu_value_x1 + 6u; /* clear arrow, same as MEM_NAME */
                 unsigned int sub_val_x2 = menu_item_x2;
-                const size_t edit_len = (UI_MENU_GetCurrentMenuId() == MENU_MDC_ID)
-                    ? 4u
-                    : (size_t)YAN_ID_LEN;
 #ifdef ENABLE_CHINESE
-                UI_MENU_DrawMemNameEdit(sub_val_x1, menu_value_x1, sub_val_x2, edit_len);
+                UI_MENU_DrawMemNameEdit(sub_val_x1, menu_value_x1, sub_val_x2, 4u);
 #else
                 UI_PrintStringSmallAtPixel(edit, (uint8_t)sub_val_x1, (uint8_t)sub_val_x2, 28u, 35u, 0u);
 #endif
                 already_printed = true;
                 break;
             }
-            if (UI_MENU_GetCurrentMenuId() == MENU_MDC_ID)
-                MENU_Hex4(String, gMDC1200_ID);
-            else if (gEeprom.yan_id[0])
-                strncpy(String, gEeprom.yan_id, sizeof(String) - 1);
-            else
-                strcpy(String, "--");
-            break;
-
-        case MENU_YAN_ID_RX:
-            strcpy(String, SUBV(gSubMenu_OFF_ON[gSubMenuSelection], gSubMenu_OFF_ON_CN[gSubMenuSelection]));
+            MENU_Hex4(String, gMDC1200_ID);
             break;
 
         case MENU_MDC_ID_RX:

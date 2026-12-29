@@ -68,7 +68,6 @@ const char *const gSubMenu_ROGER_CN[] = {
     gSubMenu_ROGER[3],
     gSubMenu_ROGER[4],
     gSubMenu_ROGER[5],
-    gSubMenu_ROGER[6],
 };
 
 const char gSubMenu_RESET_CN[][8] = {

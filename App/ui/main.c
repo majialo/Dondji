@@ -45,7 +45,6 @@
 #endif
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #ifdef ENABLE_AM_FIX
     #include "am_fix.h"
 #endif
@@ -1985,8 +1984,7 @@ void UI_DisplayMicBarTxPopup(bool main_screen_just_redrawn)
 }
 #endif /* ENABLE_AUDIO_BAR */
 
-/* Shared Rx ID popup: phone icon + Yan callsign, or phone icon + MDC hex ID. */
-void UI_DisplayYanIdRxPopup(void)
+static void UI_DisplayMainMdcIdPopup(void)
 {
     const int16_t box_w = 90;
     const int16_t box_h = 20;
@@ -2012,21 +2010,15 @@ void UI_DisplayYanIdRxPopup(void)
     int16_t x;
     int16_t y;
 
-    if (gScreenToDisplay != DISPLAY_MAIN)
+    if (gScreenToDisplay != DISPLAY_MAIN || !MDC1200_AppRxEnabled() ||
+        gMdcId_RX_timeout == 0 || gMdcId_RX == 0)
         return;
 
-    if (gMdcId_RX_timeout > 0 && gMdcId_RX != 0) {
-        if (gMdcCallsign[0]) {
-            memset(id_text, 0, sizeof(id_text));
-            strncpy(id_text, gMdcCallsign, sizeof(id_text) - 1);
-        } else {
-            MENU_Hex4(id_text, gMdcId_RX);
-        }
-    } else if (gYanId_RX[0] != 0 && gYanId_RX_timeout > 0) {
+    if (gMdcCallsign[0]) {
         memset(id_text, 0, sizeof(id_text));
-        strncpy(id_text, gYanId_RX, sizeof(id_text) - 1);
+        strncpy(id_text, gMdcCallsign, sizeof(id_text) - 1);
     } else {
-        return;
+        MENU_Hex4(id_text, gMdcId_RX);
     }
 
     text_w = (uint8_t)(strlen(id_text) * pitch);
@@ -2069,13 +2061,6 @@ void UI_DisplayYanIdRxPopup(void)
     UI_DrawLineBuffer(gFrameBuffer, x1 + 1, y2 + 1, x2 + 1, y2 + 1, true);
 
     ST7565_BlitFullScreen();
-}
-
-static void UI_DisplayMainRxIdPopups(void)
-{
-    if ((gMdcId_RX_timeout > 0 && gMdcId_RX != 0 && MDC1200_AppRxEnabled()) ||
-        (gYanId_RX_timeout > 0 && gYanId_RX[0] != 0 && YAN_RF_ReceiveEnabled()))
-        UI_DisplayYanIdRxPopup();
 }
 
 #ifdef ENABLE_FEAT_F4HWN
@@ -2771,7 +2756,7 @@ void UI_DisplayMain(void)
         }
 
         if (!broadcast)
-            UI_DisplayMainRxIdPopups();
+            UI_DisplayMainMdcIdPopup();
         ST7565_BlitFullScreen();
         return;
     }
@@ -3867,7 +3852,7 @@ display_main_after_vfo_loop:
     //#endif
 #endif
 
-    UI_DisplayMainRxIdPopups();
+    UI_DisplayMainMdcIdPopup();
 
 #ifdef ENABLE_FEAT_F4HWN
     ST7565_BlitMainPerMode();
