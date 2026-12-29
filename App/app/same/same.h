@@ -17,3 +17,4 @@ typedef struct {
 
 enum Result { LISTEN, SYNC, RECEIVE, ERROR_FRAME, ACCEPT };
 enum Result same_byte(Same *s, uint8_t c, uint32_t now);
+const char *same_event(const char *code);
