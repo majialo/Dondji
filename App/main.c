@@ -323,9 +323,10 @@ void Main(void)
 
     while (true) {
 #ifdef ENABLE_DOPPLER
-        if (gDopplerRequested) {
+        if (gDopplerRequested || gWeatherRequested) {
             gDopplerRequested = false;
-            APP_RunDoppler();
+            APP_RunReceiver(gWeatherRequested);
+            gWeatherRequested = false;
         }
 #endif
         APP_Update();

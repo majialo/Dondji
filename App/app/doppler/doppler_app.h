@@ -4,6 +4,7 @@
 #include <stdbool.h>
 
 extern bool gDopplerRequested;
-void APP_RunDoppler(void);
+extern bool gWeatherRequested;
+void APP_RunReceiver(bool noaa);
 
 #endif

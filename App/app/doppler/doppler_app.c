@@ -2,6 +2,8 @@
  * Native Dondji adaptation of the Doppler overlay application.
  */
 #include "doppler_app.h"
+#include "app/same/same.h"
+#include "ui/status.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -45,7 +47,7 @@
 #define LABEL(cn, en) (en)
 #endif
 
-bool gDopplerRequested;
+bool gDopplerRequested, gWeatherRequested;
 
 static struct {
     dop_t s;
@@ -55,7 +57,7 @@ static struct {
     KEY_Code_t prevKey;
     BK4819_AF_Type_t af;
     uint8_t rep, beeps, hold;
-    bool live, running, ready, dirty;
+    bool noaa, live, running, ready, dirty;
 } g;
 
 static uint32_t now_ms(void)
@@ -70,6 +72,49 @@ static void tune(uint32_t frequency)
     BK4819_SetFrequency(frequency);
     BK4819_WriteRegister(BK4819_REG_30, 0);
     BK4819_WriteRegister(BK4819_REG_30, ctrl);
+}
+
+static void draw(const char *, uint8_t, uint8_t, uint8_t);
+
+static void weather_tune(void)
+{
+    same_stop();
+    tune(16240000u + weather.channel * 2500u);
+    same_start();
+    g.live = true;
+    g.dirty = true;
+}
+
+static void weather_draw(void)
+{
+    static const char *const states[] = {
+        "正在监听", "检测到同步", "正在接收", "解析失败", "接收成功"
+    };
+    char b[28];
+    Weather *w = &weather;
+    Header *h = &w->data.slot[w->data.last];
+    char *p = h->text;
+    char *tail = p + 13 + 7 * h->areas;
+    UI_DisplayClear();
+    UI_SpectrumDrawStatusLineDbRangeAndBattery("NOAA");
+    ST7565_BlitStatusLine();
+    snprintf(b, sizeof(b), "CH%u 162.%u MHz", w->channel+1, 400+w->channel*25);
+    draw(b, 0, 8, 8);
+    draw(states[w->state], 0, 20, 12);
+    if (!h->areas) return;
+    draw(w->data.confirmed ? "OK" : "?", 100, 20, 10);
+    if (w->page) {
+        snprintf(b, sizeof(b), "%.3s %.8s", p+5, tail+13);
+        draw(b, 0, 32, 8);
+        snprintf(b, sizeof(b), "UTC %.3s %.2s:%.2s", tail+5, tail+8, tail+10);
+        draw(b, 0, 42, 8);
+        snprintf(b, sizeof(b), "%u/%u %.6s", w->page, h->areas, p+6+7*w->page);
+    } else {
+        snprintf(b, sizeof(b), "%.3s %s", p+9, same_event(p+9));
+        draw(b, 0, 34, 12);
+        snprintf(b, sizeof(b), "%.6s +%.2s:%.2s", p+13, tail, tail+2);
+    }
+    draw(b, 0, 54, 9);
 }
 
 static void retune(void)
@@ -246,6 +291,18 @@ static void render(void)
 static void act(KEY_Code_t key, uint32_t now)
 {
     const int8_t dir = key == KEY_UP ? 1 : key == KEY_DOWN ? -1 : 0;
+    if (g.noaa) {
+        if (key == KEY_EXIT) g.running = false;
+        if (dir) {
+            weather.channel = (weather.channel + 7 + dir) % 7;
+            weather_tune();
+        }
+        if (key == KEY_MENU) {
+            if (++weather.page > weather.data.slot[weather.data.last].areas) weather.page = 0;
+            g.dirty = true;
+        }
+        return;
+    }
     const uint8_t r = dc_key(&g.s, key, dir, g.rep);
     if (r & R_EXIT)
         g.running = false;
@@ -310,7 +367,7 @@ static void battery_tick(void)
 }
 
 // Keep the modal receiver's stack frame out of the main loop under LTO.
-__attribute__((noinline)) void APP_RunDoppler(void)
+__attribute__((noinline)) void APP_RunReceiver(bool noaa)
 {
 #ifdef ENABLE_FMRADIO
     if (gFmRadioMode)
@@ -322,7 +379,7 @@ __attribute__((noinline)) void APP_RunDoppler(void)
         return;
 
     const uint16_t savedCtrl = BK4819_ReadRegister(BK4819_REG_30);
-    if (savedCtrl & TX_BITS)
+    if ((savedCtrl & TX_BITS) || (noaa && (BK4819_ReadRegister(0x59) & 0x800)))
         return;
 
     const uint16_t savedPower = BK4819_ReadRegister(BK4819_REG_37);
@@ -333,7 +390,7 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     const uint32_t savedFreq = (uint32_t)BK4819_ReadRegister(BK4819_REG_38) |
                                (uint32_t)BK4819_ReadRegister(BK4819_REG_39) << 16;
     const bool savedSpeaker = gEnableSpeaker;
-    const ModulationMode_t modulation = gRxVfo->Modulation;
+    const ModulationMode_t modulation = noaa ? MODULATION_FM : gRxVfo->Modulation;
 
     // Preserve the demodulator registers touched by RADIO_ApplyDemodulator.
     // REG_47 (AF output) is saved separately with the receiver state.
@@ -343,11 +400,17 @@ __attribute__((noinline)) void APP_RunDoppler(void)
         0x7E,
 #endif
     };
+    static const uint8_t modem[] = {0x58,0x5a,0x5b,0x5c,0x5d,0x5e,0x72,0x59,0x3f};
+    uint16_t savedModem[ARRAY_SIZE(modem)];
+    if (noaa)
+        for (unsigned i = 0; i < ARRAY_SIZE(modem); i++)
+            savedModem[i] = BK4819_ReadRegister(modem[i]);
     uint16_t savedDemod[ARRAY_SIZE(demodRegisters)];
     for (unsigned i = 0; i < ARRAY_SIZE(demodRegisters); i++)
         savedDemod[i] = BK4819_ReadRegister(demodRegisters[i]);
 
     memset(&g, 0, sizeof(g));
+    g.noaa = noaa;
     g.tuned = savedFreq;
     g.s.f0 = gRxVfo->pRX->Frequency * 10u;
     g.s.vcms = 700000u;
@@ -371,7 +434,11 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     BK4819_RX_TurnOn();
     RADIO_ApplyDemodulator(modulation, gRxVfo);
     BK4819_SetAF(BK4819_AF_MUTE);
-    retune();
+    if (noaa) {
+        weather.channel = 0;
+        BK4819_SetFilterBandwidth(BK4819_FILTER_BW_WIDE, false);
+        weather_tune();
+    } else retune();
 
     BACKLIGHT_TurnOn();
     memset(gStatusLine, 0, sizeof(gStatusLine));
@@ -379,6 +446,7 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     uint32_t keyAt = now_ms() - KEY_MS;
     while (g.running && !gReducedService) {
         uint32_t now = now_ms();
+        if (noaa && same_poll(now)) g.dirty = true;
         if (now - keyAt >= KEY_MS) {
             keyAt = now;
             poll_key(now);
@@ -391,7 +459,7 @@ __attribute__((noinline)) void APP_RunDoppler(void)
             pass_update(now);
         }
         if (g.dirty || now - g.drawnAt >= REFRESH_MS) {
-            render();
+            if (noaa) weather_draw(); else render();
             ST7565_BlitFullScreen();
             g.dirty = false;
             g.drawnAt = now;
@@ -428,6 +496,12 @@ __attribute__((noinline)) void APP_RunDoppler(void)
 
     AUDIO_AudioPathOff();
     BK4819_WriteRegister(BK4819_REG_30, 0);
+    if (noaa) {
+        same_stop();
+        memset(&receiverScratch, 0, sizeof(receiverScratch));
+        for (unsigned i = 0; i < ARRAY_SIZE(modem); i++)
+            BK4819_WriteRegister(modem[i], savedModem[i]);
+    }
     BK4819_SetFrequency(savedFreq);
     BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, (savedGpio & (0x40u >> BK4819_GPIO4_PIN32_VHF_LNA)) != 0);
     BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, (savedGpio & (0x40u >> BK4819_GPIO3_PIN31_UHF_LNA)) != 0);

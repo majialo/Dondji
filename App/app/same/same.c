@@ -18,6 +18,8 @@ static bool valid(Header *h, unsigned n)
 {
     char *p = h->text;
     if (n < 42 || memcmp(p, "ZCZC-", 5) || p[8] != '-' || p[12] != '-') return false;
+    if (memcmp(p+5, "WXR", 3) && memcmp(p+5, "EAS", 3) &&
+        memcmp(p+5, "CIV", 3) && memcmp(p+5, "PEP", 3)) return false;
     for (unsigned i = 5; i < 12; i++)
         if (i != 8 && (p[i] < 'A' || p[i] > 'Z')) return false;
     p += 13;
@@ -46,7 +48,10 @@ static bool valid(Header *h, unsigned n)
 // Caller resets used on sync loss. Never publish a partial burst.
 enum Result same_byte(Same *s, uint8_t c, uint32_t now)
 {
-    if (!s->used) { if (!s->pair && !s->slot[s->last].areas) s->next = 1; s->slot[s->next].areas = 0; }
+    if (!s->used) {
+        if (s->last == s->next) s->next = 1;  // zero-initialized receiver
+        s->slot[s->next].areas = 0;
+    }
     Header *h = &s->slot[s->next];
     if (!s->used && c == 0xab) return SYNC;
     if (s->used >= 252 || c < 32 || c > 126) return ERROR_FRAME;

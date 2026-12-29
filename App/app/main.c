@@ -467,10 +467,16 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         const bool is_key_seven = (Key == KEY_7);
 
         if (is_key_seven) {
+#ifdef ENABLE_DOPPLER
+            if (bKeyPressed && !gWasFKeyPressed && !gDTMF_InputMode && gScreenToDisplay == DISPLAY_MAIN && !gInputBoxIndex)
+                gWeatherRequested = true;
+            return;
+#else
             if (bKeyPressed) {
                 gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             }
             return;
+#endif
         }
 
         if (bKeyPressed) {
@@ -718,6 +724,9 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         }
     #endif
 
+#ifdef ENABLE_DOPPLER
+    if (Key == KEY_7) return;
+#endif
     if(Key == 8)
     {
         ACTION_BackLightOnDemand();

@@ -1,6 +1,9 @@
 #include "same.h"
 #include "driver/bk4819.h"
 #include <string.h>
+#ifndef ENABLE_SPECTRUM
+ReceiverScratch receiverScratch;
+#endif
 
 #define write_reg BK4819_WriteRegister
 #define read_reg BK4819_ReadRegister
@@ -58,6 +61,12 @@ bool same_poll(uint32_t now)
         write_reg(2, 0);
         irq = read_reg(2);
     }
+    if ((w->state == SYNC || w->state == RECEIVE) && gap >= 210) {
+        arm();
+        w->state = ERROR_FRAME;
+        w->since = now;
+        return true;
+    }
     if (irq & BK4819_REG_02_FSK_RX_SYNC) {
         w->state = SYNC;
         w->since = now;
@@ -65,7 +74,7 @@ bool same_poll(uint32_t now)
     }
     if (w->state == SYNC || w->state == RECEIVE) {
         // Eight words at 520.83 baud take 246 ms. No documented overrun bit.
-        if (gap >= 210 || now - w->since >= 5000 || (irq & BK4819_REG_02_FSK_RX_FINISHED)) {
+        if (now - w->since >= 5000 || (irq & BK4819_REG_02_FSK_RX_FINISHED)) {
             w->state = ERROR_FRAME;
         } else if (irq & BK4819_REG_02_FSK_FIFO_ALMOST_FULL) {
             unsigned word = read_reg(0x5f);
