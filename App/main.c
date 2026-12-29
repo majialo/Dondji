@@ -221,11 +221,11 @@ void Main(void)
     }
     else
     {
-        UI_DisplayWelcome();
+        const bool haveBootImage = UI_DisplayWelcome();
 
         BACKLIGHT_TurnOn();
 
-        if (gEeprom.POWER_ON_DISPLAY_MODE != POWER_ON_DISPLAY_MODE_NONE)
+        if (haveBootImage)
         {   // 2.55 second boot-up screen
             while (boot_counter_10ms > 0)
             {

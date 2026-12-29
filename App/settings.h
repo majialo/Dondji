@@ -28,13 +28,6 @@
 #include "radio.h"
 #include <driver/backlight.h>
 
-enum POWER_OnDisplayMode_t {
-    POWER_ON_DISPLAY_MODE_NONE = 0,
-    POWER_ON_DISPLAY_MODE_DEFAULT,
-    POWER_ON_DISPLAY_MODE_LOGO,
-};
-typedef enum POWER_OnDisplayMode_t POWER_OnDisplayMode_t;
-
 enum TxLockModes_t {
     F_LOCK_DEF, //all default frequencies + configurable
     F_LOCK_FCC,
@@ -246,7 +239,6 @@ typedef struct {
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
     ALARM_Mode_t      ALARM_MODE;
 #endif
-    POWER_OnDisplayMode_t POWER_ON_DISPLAY_MODE;
     ROGER_Mode_t          ROGER;
     char                  yan_id[YAN_ID_LEN + 1];
     bool                  yan_id_rx;

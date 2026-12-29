@@ -283,7 +283,6 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 #endif
     gEeprom.AUTO_KEYPAD_LOCK             = (Data[6] < 41)             ? Data[6] : 0;
     gKeyLockCountdown                    = gEeprom.AUTO_KEYPAD_LOCK * 30; // 开机即启动锁键倒计时
-    gEeprom.POWER_ON_DISPLAY_MODE        = (Data[7] < 3)              ? Data[7] : POWER_ON_DISPLAY_MODE_DEFAULT;
 
     // 0E98..0E9F
     #ifdef ENABLE_PWRON_PASSWORD
@@ -296,14 +295,13 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     #ifdef ENABLE_VOICE
     gEeprom.VOICE_PROMPT = (Data[0] < 3) ? Data[0] : VOICE_PROMPT_ENGLISH;
     #endif
-    {
-        uint8_t langHint[2] = { 0, 0 };
-        PY25Q16_ReadBuffer(0x00A170, langHint, sizeof(langHint));
 #ifndef ENABLE_CHINESE_ONLY
-        gUiLanguage = (langHint[0] < 2) ? langHint[0] : UI_LANGUAGE_EN;
-#endif
-        gSetting_boot_hint = (langHint[1] < 3) ? langHint[1] : 2;
+    {
+        uint8_t language;
+        PY25Q16_ReadBuffer(0x00A170, &language, sizeof(language));
+        gUiLanguage = (language < 2) ? language : UI_LANGUAGE_EN;
     }
+#endif
     {
         uint8_t bootSound = 1; // default: ON
         PY25Q16_ReadBuffer(0x00A174, &bootSound, 1);
@@ -1045,7 +1043,7 @@ void SETTINGS_SaveSettings(void)
     State[4] = gEeprom.KEY_2_LONG_PRESS_ACTION;
     State[5] = gEeprom.SCAN_RESUME_MODE;
     State[6] = gEeprom.AUTO_KEYPAD_LOCK;
-    State[7] = gEeprom.POWER_ON_DISPLAY_MODE;
+    // Keep the retired boot-display setting in State[7] for older firmware.
 
     // 0x0E98
     #ifdef ENABLE_PWRON_PASSWORD
@@ -1243,12 +1241,12 @@ void SETTINGS_SaveSettings(void)
     SETTINGS_WriteCurrentVol();
 #endif
 
+#ifndef ENABLE_CHINESE_ONLY
     {
-        uint8_t langHint[2];
-        langHint[0] = gUiLanguage & 1u;
-        langHint[1] = (gSetting_boot_hint < 3) ? gSetting_boot_hint : 2;
-        PY25Q16_WriteBuffer(0x00A170, langHint, sizeof(langHint));
+        const uint8_t language = gUiLanguage & 1u;
+        PY25Q16_WriteBuffer(0x00A170, &language, sizeof(language));
     }
+#endif
     {
         uint8_t v;
         PY25Q16_ReadBuffer(0x00A174, &v, 1);

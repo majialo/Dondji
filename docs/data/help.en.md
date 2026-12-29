@@ -641,11 +641,7 @@ Legacy Chinese channel names: `0x020000`–`0x023FFF` (non-overlapping with font
 
 ## 2.7 Boot Screen and Custom Image
 
-1. Menu **Display → Boot Screen**.  
-2. Options:  
-   - **Off**: No boot animation  
-   - **Default**: Gorilla / voltage / sound, etc.; **boot prompt / boot sound options apply only in Default**  
-   - **Custom**: Shows image uploaded on the website  
+Upload a 128×64 monochrome image with the web tool. Recent Fusion firmware displays a valid image at startup and goes directly to the main screen if the image is missing or invalid. Include any startup text in the image. On older firmware, select **Custom** under **Display → Boot Screen**.
 
 ## 2.8 Flashing FAQ
 

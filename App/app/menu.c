@@ -615,8 +615,6 @@ bool MENU_IsMenuIdExcludedFromBrowse(uint8_t menu_id)
 {
     if (menu_id == MENU_350EN)
         return true;
-    if (menu_id == MENU_BOOT_HINT && gEeprom.POWER_ON_DISPLAY_MODE != POWER_ON_DISPLAY_MODE_DEFAULT)
-        return true;
     if (menu_id == MENU_YAN_ID_RX && gEeprom.ROGER != ROGER_MODE_YAN_ID)
         return true;
     return menu_id == MENU_UPCODE ||
@@ -703,8 +701,6 @@ static bool MENU_IsMenuInIconGroup(uint8_t menu_number_1based, uint8_t menu_id, 
         menu_id == MENU_LANGUAGE ||
 #endif
         menu_id == MENU_TDR ||
-        menu_id == MENU_PONMSG ||
-        menu_id == MENU_BOOT_HINT ||
         menu_id == MENU_ABR ||
         menu_id == MENU_ABR_MIN ||
         menu_id == MENU_ABR_MAX ||
@@ -792,8 +788,6 @@ static uint8_t MENU_GetIconOrderPriority(uint8_t icon_index, uint8_t menu_id)
         if (menu_id == MENU_LANGUAGE) return 0u;
 #endif
         if (menu_id == MENU_TDR) return 1u;
-        if (menu_id == MENU_PONMSG) return 2u;
-        if (menu_id == MENU_BOOT_HINT) return 3u;
         if (menu_id == MENU_ABR) return 4u;
         if (menu_id == MENU_ABR_MIN) return 5u;
         if (menu_id == MENU_ABR_MAX) return 6u;
@@ -1098,15 +1092,6 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
 
         case MENU_MDC_ID_RX:
             *pMax = ARRAY_SIZE(gSubMenu_OFF_ON) - 1;
-            break;
-
-        case MENU_PONMSG:
-            //*pMin = 0;
-            *pMax = ARRAY_SIZE(gSubMenu_PONMSG) - 1;
-            break;
-
-        case MENU_BOOT_HINT:
-            *pMax = ARRAY_SIZE(gSubMenu_BOOT_HINT) - 1;
             break;
 
         case MENU_BOOT_SOUND:
@@ -1763,14 +1748,6 @@ void MENU_AcceptSetting(void)
             }
             return;
 #endif
-        case MENU_PONMSG:
-            gEeprom.POWER_ON_DISPLAY_MODE = gSubMenuSelection;
-            break;
-
-        case MENU_BOOT_HINT:
-            gSetting_boot_hint = (uint8_t)gSubMenuSelection;
-            break;
-
         case MENU_BOOT_SOUND:
             gSetting_boot_sound = (uint8_t)gSubMenuSelection;
             break;
@@ -2356,14 +2333,6 @@ void MENU_ShowCurrentSetting(void)
         case MENU_D_LIVE_DEC:
             gSubMenuSelection = gSetting_live_DTMF_decoder;
             break;
-
-        case MENU_PONMSG:
-            gSubMenuSelection = gEeprom.POWER_ON_DISPLAY_MODE;
-            break;
-
-        case MENU_BOOT_HINT:
-            gSubMenuSelection = gSetting_boot_hint;
-            return;
 
         case MENU_BOOT_SOUND:
             gSubMenuSelection = gSetting_boot_sound;
