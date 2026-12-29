@@ -213,11 +213,11 @@ static void render_setup(void)
     const uint32_t typed = dc_typed(&g.s);
     char b[20];
 
-    draw(LABEL("过境设置", "PASS SETUP"), 0, 8, 12);
-    draw("MENU/EXIT", 64, 8, 10);
+    UI_DrawPanelTitle("PASS SETUP");
+    draw("MENU          EXIT", 1, 56, 8);
     for (uint8_t n = 0; n < 4u; n++) {
         const bool editing = n == g.s.pf;
-        const uint8_t y = 19u + n * 11u;
+        const uint8_t y = 8u + n * 12u;
         draw(labels[n], 7, y, 12);
         if (editing)
             draw(">", 0, y, 10);
@@ -230,11 +230,11 @@ static void render_setup(void)
             const char *suffix = n == 1 ? " min" : n == 2 ? " deg" : " km";
             snprintf(b, sizeof(b), "%" PRIu32 "%s", editing && g.s.en ? typed : value, suffix);
         }
-        draw(b, 57, y, 11);
+        draw(b, 64, y, 11);
     }
 }
 
-static void render(void)
+static __attribute__((noinline)) void render(void)
 {
     const dop_t *s = &g.s;
     char b[26], typed[10];
@@ -250,13 +250,16 @@ static void render(void)
         snprintf(b, sizeof(b), "%s%" PRIu32 ":%02" PRIu32 ":%02" PRIu32,
                  g.age < 0 ? "T-" : "P ", sec / 3600u,
                  sec / 60u % 60u, sec % 60u);
-        draw(b, 0, 8, 11);
+        UI_DrawPanelTitle(b);
         if (g.age < 0)
             direction = LABEL("等待", "WAIT");
     } else {
-        draw(LABEL("多普勒", "DOPPLER"), 0, 8, 12);
+        UI_DrawPanelTitle("DOPPLER");
     }
-    draw(g.live ? direction : LABEL("模拟", "SIM"), 68, 8, 12);
+    // u8g2 uses body-relative baselines. draw() uses absolute LCD pixels.
+    draw("RX", 2, 15, 9);
+    DualVfoU8g2_DrawMainFreqStrip(g.tuned, 19, 18, false, NULL);
+    draw(g.live ? direction : LABEL("模拟", "SIM"), 100, 17, 12);
 
     const int32_t delta = dc_delta(s->f0, s->vcms, s->recede);
     const int32_t err = g.live ? (int32_t)(g.tuned * 10u) - (int32_t)s->f0 - delta : dc_err(s);
@@ -270,7 +273,7 @@ static void render(void)
     } else {
         snprintf(b, sizeof(b), "F0 %" PRIu32 ".%06" PRIu32 " MHz", s->f0 / 1000000u, s->f0 % 1000000u);
     }
-    draw(b, 0, 20, 7);
+    draw(b, 2, 32, 7);
 
     const char *unit = s->unit_ms ? "m/s" : "km/h";
     if (s->mode == DC_EDV) {
@@ -279,22 +282,20 @@ static void render(void)
     } else {
         snprintf(b, sizeof(b), "V %c%" PRIu32 " %s", s->recede ? '-' : '+', dc_vshow(s), unit);
     }
-    draw(b, 0, 28, 7);
+    draw(b, 2, 40, 7);
 
-    snprintf(b, sizeof(b), "%+" PRId32 " Hz E%+" PRId32, delta, err);
-    draw(b, 0, 36, 7);
-    snprintf(b, sizeof(b), "RX %" PRIu32 ".%05" PRIu32 " MHz", g.tuned / 100000u, g.tuned % 100000u);
-    draw(b, 0, 44, 7);
+    snprintf(b, sizeof(b), "%+" PRId32 "Hz E%+" PRId32, delta, err);
+    draw(b, 2, 48, 7);
 
     const int32_t marker = dc_clamp(-err / 50, 58);
     for (uint8_t i = 4; i < 124; i++)
-        gFrameBuffer[5][i] |= 0x20u;
-    gFrameBuffer[5][64] |= 0xF0u;
+        gFrameBuffer[2][i] |= 0x40u;
+    gFrameBuffer[2][64] |= 0xE0u;
     for (int32_t i = 62 + marker; i <= 66 + marker; i++)
-        gFrameBuffer[5][i] |= 0xF0u;
+        gFrameBuffer[2][i] |= 0xE0u;
 
     snprintf(b, sizeof(b), "S%u T%u R%+d", dc_step[s->step], dc_half[s->tol], s->rit);
-    draw(b, 0, 56, 7);
+    draw(b, 2, 56, 7);
 }
 
 static void act(KEY_Code_t key, uint32_t now)
