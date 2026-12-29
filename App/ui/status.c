@@ -98,6 +98,10 @@ static void convertTime(uint8_t *line, uint8_t type)
 #ifdef ENABLE_FEAT_F4HWN
 bool UI_IsDualVfoMainScreen(void)
 {
+#ifdef ENABLE_FMRADIO
+    if (FM_IsBroadcastActive())
+        return false;
+#endif
     const bool is_main_screen = (gScreenToDisplay == DISPLAY_MAIN);
     const bool is_aircopy_mode = gAirCopyBootMode;
     const bool dual_watch_enabled = (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF);
@@ -123,71 +127,78 @@ void UI_DisplayMainOnlyStatusBar(void)
 
     memset(gStatusLine, 0, sizeof(gStatusLine));
 
-    memcpy(line + x, BITMAP_Antenna, sizeof(BITMAP_Antenna));
-    x += 6;
-
-    x -= 2;
-    uint8_t bars = 0;
-    if (FUNCTION_IsRx()) {
-        /* RSSI 格与 gVFO_RSSI_bar_level 均按当前接收 VFO（双守时可为 B），不能用 TX_VFO */
-        const uint8_t rxVfo = gEeprom.RX_VFO;
-        bars = (gVFO_RSSI_bar_level[rxVfo] * 5 + 5) / 6;
-        if (bars > 5) bars = 5;
-    }
-    for (uint8_t i = 0; i < 5; i++) {
-        uint8_t h = i + 1;
-        uint8_t mask = ((1u << h) - 1u) << (7 - h);
-        if (i < bars)
-            line[x + (unsigned int)i * 2u] |= mask;
-    }
-    x += 10;
-
-    if (pVfo->freq_config_RX.Frequency == pVfo->freq_config_TX.Frequency) {
-        GUI_DisplaySmallest("|->|", x, 1, true, true);
-        x += 17;
-    }
-    x += 1;
-
-    const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(pVfo->OUTPUT_POWER)];
-    GUI_DisplaySmallest(power, x, 1, true, true);
-    x += strlen(power) * 4u + 2u;
-
+#ifdef ENABLE_FMRADIO
+    if (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive()) {
+        GUI_DisplaySmallest(gWasFKeyPressed ? "WFM F" : "WFM", x, 1, true, true);
+    } else
+#endif
     {
-        const char *bandwidth_letter = (pVfo->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "W" : "N";
-        DualVfoU8g2_DrawSmallTextStatus(bandwidth_letter, (uint8_t)x, 2u, true);
+        memcpy(line + x, BITMAP_Antenna, sizeof(BITMAP_Antenna));
         x += 6;
-    }
-    x += 1;
 
-    {
-        uint8_t sq = gEeprom.SQUELCH_LEVEL;
-        if (sq > 9) sq = 9;
-        sprintf(str, "%u", sq);
-        DualVfoU8g2_DrawSmallTextStatus(str, (uint8_t)x, 2u, true);
-    }
-    x += 7;
+        x -= 2;
+        uint8_t bars = 0;
+        if (FUNCTION_IsRx()) {
+            /* RSSI 格与 gVFO_RSSI_bar_level 均按当前接收 VFO（双守时可为 B），不能用 TX_VFO */
+            const uint8_t rxVfo = gEeprom.RX_VFO;
+            bars = (gVFO_RSSI_bar_level[rxVfo] * 5 + 5) / 6;
+            if (bars > 5) bars = 5;
+        }
+        for (uint8_t i = 0; i < 5; i++) {
+            uint8_t h = i + 1;
+            uint8_t mask = ((1u << h) - 1u) << (7 - h);
+            if (i < bars)
+                line[x + (unsigned int)i * 2u] |= mask;
+        }
+        x += 10;
 
-    {
-        const uint16_t step_frequency_hz = pVfo->StepFrequency;
-        const uint16_t step_khz_whole = step_frequency_hz / 100u;
-        const uint16_t step_khz_frac = step_frequency_hz % 100u;
-        const unsigned int step_khz_whole_u = (unsigned int)step_khz_whole;
-        const unsigned int step_khz_frac_u = (unsigned int)step_khz_frac;
+        if (pVfo->freq_config_RX.Frequency == pVfo->freq_config_TX.Frequency) {
+            GUI_DisplaySmallest("|->|", x, 1, true, true);
+            x += 17;
+        }
+        x += 1;
 
-        if (step_khz_frac == 0u) {
-            sprintf(str, "%uK", step_khz_whole_u);
-        } else {
-            const uint16_t step_frac_tenths = step_khz_frac / 10u;
-            const uint16_t step_frac_ones = step_khz_frac % 10u;
+        const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(pVfo->OUTPUT_POWER)];
+        GUI_DisplaySmallest(power, x, 1, true, true);
+        x += strlen(power) * 4u + 2u;
 
-            if (step_frac_ones == 0u) {
-                sprintf(str, "%u.%uK", step_khz_whole_u, (unsigned int)step_frac_tenths);
+        {
+            const char *bandwidth_letter = (pVfo->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "W" : "N";
+            DualVfoU8g2_DrawSmallTextStatus(bandwidth_letter, (uint8_t)x, 2u, true);
+            x += 6;
+        }
+        x += 1;
+
+        {
+            uint8_t sq = gEeprom.SQUELCH_LEVEL;
+            if (sq > 9) sq = 9;
+            sprintf(str, "%u", sq);
+            DualVfoU8g2_DrawSmallTextStatus(str, (uint8_t)x, 2u, true);
+        }
+        x += 7;
+
+        {
+            const uint16_t step_frequency_hz = pVfo->StepFrequency;
+            const uint16_t step_khz_whole = step_frequency_hz / 100u;
+            const uint16_t step_khz_frac = step_frequency_hz % 100u;
+            const unsigned int step_khz_whole_u = (unsigned int)step_khz_whole;
+            const unsigned int step_khz_frac_u = (unsigned int)step_khz_frac;
+
+            if (step_khz_frac == 0u) {
+                sprintf(str, "%uK", step_khz_whole_u);
             } else {
-                sprintf(str, "%u.%02uK", step_khz_whole_u, step_khz_frac_u);
+                const uint16_t step_frac_tenths = step_khz_frac / 10u;
+                const uint16_t step_frac_ones = step_khz_frac % 10u;
+
+                if (step_frac_ones == 0u) {
+                    sprintf(str, "%u.%uK", step_khz_whole_u, (unsigned int)step_frac_tenths);
+                } else {
+                    sprintf(str, "%u.%02uK", step_khz_whole_u, step_khz_frac_u);
+                }
             }
         }
+        DualVfoU8g2_DrawSmallTextStatus(str, (uint8_t)x, 2u, true);
     }
-    DualVfoU8g2_DrawSmallTextStatus(str, (uint8_t)x, 2u, true);
 
     x = LCD_WIDTH - UI_BATTERY_ICON_WIDTH - 2;
     {
@@ -304,7 +315,11 @@ void UI_DisplayStatus()
     const bool should_show_main_only_status =
         is_main_screen && !is_aircopy_mode && dual_watch_is_off && cross_band_is_off && !keep_dual_context_for_scan;
 
-    if (should_show_main_only_status) {
+    if (should_show_main_only_status
+#ifdef ENABLE_FMRADIO
+        || (is_main_screen && FM_IsBroadcastActive())
+#endif
+    ) {
         UI_DisplayMainOnlyStatusBar();
         return;
     }
@@ -314,14 +329,6 @@ void UI_DisplayStatus()
         UI_DisplayMainOnlyStatusBar();
         return;
     }
-
-#ifdef ENABLE_FMRADIO
-    /* FM：顶栏与菜单 / MAIN ONLY 一致 */
-    if (gScreenToDisplay == DISPLAY_FM) {
-        UI_DisplayMainOnlyStatusBar();
-        return;
-    }
-#endif
 
     /* 双 VFO 主界面：不单独刷空白状态行；顶行由 ST7565_BlitFullScreenDualVfoTightTop 与 gFrameBuffer[0] 合并输出 */
     if (UI_IsDualVfoMainScreen())

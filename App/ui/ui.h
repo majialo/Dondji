@@ -26,10 +26,6 @@ enum GUI_DisplayType_t
     DISPLAY_MENU,
     DISPLAY_SCANNER,
 
-#ifdef ENABLE_FMRADIO
-    DISPLAY_FM,
-#endif
-
 #ifdef ENABLE_AIRCOPY
     DISPLAY_AIRCOPY,
 #endif

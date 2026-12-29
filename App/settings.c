@@ -100,19 +100,12 @@ void SETTINGS_InitEEPROM(void)
 
             PY25Q16_WriteBuffer(0x00A158, displayByte, sizeof(displayByte));
 
-            // 4. Reset logo lines + migrate Yan ID 0x00A0C8 → 0x00A088
+            // 4. Validate legacy logo text
 
             char logoLines[32];
             PY25Q16_ReadBuffer(0x00A0C8, logoLines, sizeof(logoLines));
 
             bool needsWrite = false;
-
-            // Migrate Yan ID: copy first 8 bytes of logo text (old yan_id) to 0x00A088
-            if (logoLines[0] > ' ' && logoLines[0] < 0x7F) {
-                PY25Q16_WriteBuffer(0x00A088, logoLines, 8);
-                logoLines[0] = 0;
-                needsWrite = true;
-            }
 
             for (int line = 0; line < 2; line++) {
                 int offset = line * 16;
@@ -249,17 +242,10 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
             uint16_t selFreq;
             uint8_t  selChn;
             uint8_t  isMrMode:1;
-            uint8_t  band:2;
-            //uint8_t  space:2;
         } __attribute__((packed)) fmCfg;
-        PY25Q16_ReadBuffer(0x00A020, &fmCfg, 4);
+        PY25Q16_ReadBuffer(0x00A020, &fmCfg, sizeof(fmCfg));
 
-        gEeprom.FM_Band = fmCfg.band;
-        //gEeprom.FM_Space = fmCfg.space;
-        gEeprom.FM_SelectedFrequency = 
-            (fmCfg.selFreq >= BK1080_GetFreqLoLimit(gEeprom.FM_Band) && fmCfg.selFreq <= BK1080_GetFreqHiLimit(gEeprom.FM_Band)) ? 
-                fmCfg.selFreq : BK1080_GetFreqLoLimit(gEeprom.FM_Band);
-            
+        gEeprom.FM_SelectedFrequency = BK1080_IsFrequencyValid(fmCfg.selFreq) ? fmCfg.selFreq : BK1080_FREQ_MIN;
         gEeprom.FM_SelectedChannel = fmCfg.selChn;
         gEeprom.FM_IsMrMode        = fmCfg.isMrMode;
     }
@@ -283,7 +269,6 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 #endif
     gEeprom.AUTO_KEYPAD_LOCK             = (Data[6] < 41)             ? Data[6] : 0;
     gKeyLockCountdown                    = gEeprom.AUTO_KEYPAD_LOCK * 30; // 开机即启动锁键倒计时
-    gEeprom.POWER_ON_DISPLAY_MODE        = (Data[7] < 3)              ? Data[7] : POWER_ON_DISPLAY_MODE_DEFAULT;
 
     // 0E98..0E9F
     #ifdef ENABLE_PWRON_PASSWORD
@@ -296,19 +281,17 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     #ifdef ENABLE_VOICE
     gEeprom.VOICE_PROMPT = (Data[0] < 3) ? Data[0] : VOICE_PROMPT_ENGLISH;
     #endif
-    {
-        uint8_t langHint[2] = { 0, 0 };
-        PY25Q16_ReadBuffer(0x00A170, langHint, sizeof(langHint));
 #ifndef ENABLE_CHINESE_ONLY
-        gUiLanguage = (langHint[0] < 2) ? langHint[0] : UI_LANGUAGE_EN;
-#endif
-        gSetting_boot_hint = (langHint[1] < 3) ? langHint[1] : 2;
+    {
+        uint8_t language;
+        PY25Q16_ReadBuffer(0x00A170, &language, sizeof(language));
+        gUiLanguage = (language < 2) ? language : UI_LANGUAGE_EN;
     }
+#endif
     {
         uint8_t bootSound = 1; // default: ON
         PY25Q16_ReadBuffer(0x00A174, &bootSound, 1);
         gSetting_boot_sound = (bootSound & 1u) ? 1u : 0u;
-        gSetting_breath_led = (bootSound >> 1) & 1u;
     }
     #ifdef ENABLE_RSSI_BAR
         for (uint8_t i = 0; i < 7; i++) {
@@ -323,18 +306,15 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     #ifdef ENABLE_ALARM
         gEeprom.ALARM_MODE                 = (Data[0] <  2) ? Data[0] : true;
     #endif
-    gEeprom.ROGER                          = (Data[1] <= ROGER_MODE_CUSTOM3) ? Data[1] : ROGER_MODE_OFF;
+    gEeprom.ROGER                         = (Data[1] <= ROGER_MODE_CUSTOM3 && Data[1] != ROGER_MODE_RESERVED_YAN_ID)
+                                              ? Data[1] : ROGER_MODE_OFF;
     gEeprom.REPEATER_TAIL_TONE_ELIMINATION = (Data[2] < 11) ? Data[2] : 0;
     gEeprom.TX_VFO                         = (Data[3] <  2) ? Data[3] : 0;
     gEeprom.BATTERY_TYPE                   = (Data[4] < BATTERY_TYPE_UNKNOWN) ? Data[4] : BATTERY_TYPE_1600_MAH;
 
-    // Yan ID + receive flags at 0x00A088 (migrated from 0x00A0C8 to avoid Logo text conflict)
-    PY25Q16_ReadBuffer(0x00A088, Data, 8);
-    memset(gEeprom.yan_id, 0, sizeof(gEeprom.yan_id));
-    if (Data[0] > ' ' && Data[0] < 0x7F)
-        memcpy(gEeprom.yan_id, Data, YAN_ID_LEN);
-    gEeprom.yan_id_rx = (Data[7] == 1);
-    gEeprom.mdc_id_rx = (Data[6] == 1);
+    // The other bytes in the old ID record stay reserved.
+    PY25Q16_ReadBuffer(0x00A08E, Data, 1);
+    gEeprom.mdc_id_rx = (Data[0] == 1);
 
     // 0ED0..0ED7
     PY25Q16_ReadBuffer(0x00A0A8 + 0x40, Data, 8);
@@ -503,9 +483,8 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     //
     // 1) 0xFFFF → 0x0007（band=7 无效标记，与旧版归一化一致）
     // 2) 清除 exclude 位（扫描排除是会话级标志，每次开机复位）
-    // 3) 非 0xFFFF 的 MR 槽校验 MR 块 RX 频率：超出 BK4819 硬件范围
-    //    （1.8–1300MHz，含 630–840MHz 盲区）的 Flash 残留标记为未用，
-    //    避免乱码信道显示
+    // 3) 非 0xFFFF 的 MR 槽按当前固件的 RX_freq_check 校验频率，
+    //    将落在接收窗口之外的 Flash 残留标记为未用。
     //
     // 写驱动对相同数据自动跳过擦写（memcmp 保护），稳态开机零磨损；
     // 有变化时仅一次整区擦写（原版为每个变动槽各一次 4KB 扇区擦写）。
@@ -879,8 +858,7 @@ void SETTINGS_SaveFM(void)
                 uint16_t selFreq;
                 uint8_t  selChn;
                 uint8_t  isMrMode:1;
-                uint8_t  band:2;
-                //uint8_t  space:2;
+                uint8_t  band:2;  // Retained for older firmware.
             };
             uint8_t __raw[8];
         } __attribute__((packed)) fmCfg;
@@ -889,8 +867,7 @@ void SETTINGS_SaveFM(void)
         fmCfg.selChn   = gEeprom.FM_SelectedChannel;
         fmCfg.selFreq  = gEeprom.FM_SelectedFrequency;
         fmCfg.isMrMode = gEeprom.FM_IsMrMode;
-        fmCfg.band     = gEeprom.FM_Band;
-        // fmCfg.space    = gEeprom.FM_Space;
+        fmCfg.band     = BK1080_LEGACY_BAND;
         // 0E88
         PY25Q16_WriteBuffer(0x00A020, fmCfg.__raw, 8);
 
@@ -1047,7 +1024,7 @@ void SETTINGS_SaveSettings(void)
     State[4] = gEeprom.KEY_2_LONG_PRESS_ACTION;
     State[5] = gEeprom.SCAN_RESUME_MODE;
     State[6] = gEeprom.AUTO_KEYPAD_LOCK;
-    State[7] = gEeprom.POWER_ON_DISPLAY_MODE;
+    // Keep the retired boot-display setting in State[7] for older firmware.
 
     // 0x0E98
     #ifdef ENABLE_PWRON_PASSWORD
@@ -1077,7 +1054,7 @@ void SETTINGS_SaveSettings(void)
     State[3] = gEeprom.TX_VFO;
     State[4] = gEeprom.BATTERY_TYPE;
 
-    // 0x0EB0 — reserved (Yan ID moved to 0x00A088; Logo text owns 0x00A0C8 now)
+    // 0x0EB0 — reserved for legacy logo text
 
     // 0x0ED0
     State = SecBuf + 0x40;
@@ -1102,11 +1079,9 @@ void SETTINGS_SaveSettings(void)
 
     PY25Q16_WriteBuffer(0x00A0A8, SecBuf, 0x50);
 
-    // Yan ID at 0x00A088
-    memcpy(SecBuf, gEeprom.yan_id, YAN_ID_LEN);
-    SecBuf[6] = gEeprom.mdc_id_rx ? 1 : 0;
-    SecBuf[7] = gEeprom.yan_id_rx ? 1 : 0;
-    PY25Q16_WriteBuffer(0x00A088, SecBuf, 8);
+    // Write only the MDC RX byte within the old ID record.
+    const uint8_t mdcRx = gEeprom.mdc_id_rx ? 1 : 0;
+    PY25Q16_WriteBuffer(0x00A08E, &mdcRx, 1);
 
     // -------------------------
     // 0f18 - 0f20
@@ -1245,14 +1220,17 @@ void SETTINGS_SaveSettings(void)
     SETTINGS_WriteCurrentVol();
 #endif
 
+#ifndef ENABLE_CHINESE_ONLY
     {
-        uint8_t langHint[2];
-        langHint[0] = gUiLanguage & 1u;
-        langHint[1] = (gSetting_boot_hint < 3) ? gSetting_boot_hint : 2;
-        PY25Q16_WriteBuffer(0x00A170, langHint, sizeof(langHint));
+        const uint8_t language = gUiLanguage & 1u;
+        PY25Q16_WriteBuffer(0x00A170, &language, sizeof(language));
     }
+#endif
     {
-        uint8_t v = (uint8_t)((gSetting_boot_sound & 1u) | ((gSetting_breath_led & 1u) << 1));
+        uint8_t v;
+        PY25Q16_ReadBuffer(0x00A174, &v, 1);
+        // Keep the retired setting bit for older firmware.
+        v = (v & 0xFEu) | (gSetting_boot_sound & 1u);
         PY25Q16_WriteBuffer(0x00A174, &v, 1);
     }
 }
@@ -1291,7 +1269,8 @@ void SETTINGS_SaveChannel(uint16_t Channel, uint8_t VFO, const VFO_Info_t *pVFO,
         State -> _8[0] =  pVFO->freq_config_RX.Code;
         State -> _8[1] =  pVFO->freq_config_TX.Code;
         State -> _8[2] = (pVFO->freq_config_TX.CodeType << 4) | pVFO->freq_config_RX.CodeType;
-        State -> _8[3] = (pVFO->Modulation << 4) | pVFO->TX_OFFSET_FREQUENCY_DIRECTION;
+        const uint8_t modulation = pVFO->ModulationAuto ? MODULATION_AUTO : pVFO->Modulation;
+        State -> _8[3] = (modulation << 4) | pVFO->TX_OFFSET_FREQUENCY_DIRECTION;
         State -> _8[4] = 0
             | (pVFO->TX_LOCK << 6)
             | (pVFO->BUSY_CHANNEL_LOCK << 5)

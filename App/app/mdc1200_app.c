@@ -24,7 +24,7 @@
  *   差分编码对全局取反免疫, 第二遍翻转首bit解码覆盖残余奇偶态)。
  *
  * 门控: 静噪开(绿灯亮)时采样解码, 静噪关时停止+收尾解码; TX/频谱/CW/
- *   Yan ID RX 期间停采样; FM 收音机模式不采样。自收抑制: 时间窗 +
+ *   FM 收音机模式不采样。自收抑制: 时间窗 +
  *   ID 指纹双条件 — 只丢 ID==自身的 TX 尾残留回声; 窗内他人真实帧放行,
  *   窗外自 ID 回声(中继延迟 echo)照常显示。
  * 电池采样门控(BOARD_ADC_GetBatteryInfo): MDC 软接收采样期间跳过 —
@@ -48,7 +48,6 @@
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
 #include "app/mdc_addrbook.h"
-#include "app/yan_id_rf.h"
 #include "board.h"
 #include "functions.h"
 #include "misc.h"
@@ -308,7 +307,7 @@ static void mdc_try_accept_rx(void)
     }
 
     gMdcId_RX         = s_decoded_id;
-    gMdcId_RX_timeout = 12; /* 6 s @ 500 ms — 同 Yan ID 弹窗窗口 */
+    gMdcId_RX_timeout = 12; /* 6 s @ 500 ms */
     gMdcCallsign[0]   = 0;
     MDC_AddrBookLookup(s_decoded_id, gMdcCallsign);
     gUpdateDisplay = true;
@@ -354,7 +353,7 @@ void MDC1200_AppNoteOwnTx(void)
 
 void MDC1200_AppTick10ms(void)
 {
-    if (!MDC1200_AppRxEnabled() || YAN_RF_ReceiveEnabled()) {
+    if (!MDC1200_AppRxEnabled()) {
         if (s_sampling)
             mdc_sampling_stop();
         return;

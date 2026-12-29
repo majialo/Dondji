@@ -25,7 +25,6 @@
 #include "audio.h"
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #include "audio.h"
 #include "driver/gpio.h"
 #include "driver/system.h"
@@ -1104,6 +1103,14 @@ void BK4819_TurnsOffTones_TurnsOnRX(void)
     }
 #endif
 
+void BK4819_StopTonesAndFSK(void)
+{
+    BK4819_WriteRegister(BK4819_REG_70, 0);
+    BK4819_WriteRegister(BK4819_REG_72, 0);
+    BK4819_WriteRegister(BK4819_REG_58, 0);
+    BK4819_WriteRegister(BK4819_REG_59, 0x0068);
+}
+
 void BK4819_ResetFSK(void)
 {
     BK4819_WriteRegister(BK4819_REG_3F, 0x0000);        // Disable interrupts
@@ -1826,8 +1833,6 @@ void BK4819_PlayRoger(void)
             size = MDC1200_encode_single_packet(packet, MDC1200_OP_CODE_PTT_ID, 0x00, gMDC1200_ID);
             BK4819_PlayMDC1200(packet, size);
         }
-    } else if (gEeprom.ROGER == ROGER_MODE_YAN_ID) {
-        (void)YAN_RF_Send();
     } else if (gEeprom.ROGER >= ROGER_MODE_CUSTOM1) {
         const uint8_t i = gEeprom.ROGER - ROGER_MODE_CUSTOM1;
         BK4819_PlayRogerSequence(&gRogerSeq_Custom[gRogerSeqOff[i]], gRogerSeqLen[i]);
@@ -1842,7 +1847,7 @@ void BK4819_PlayMDC1200(const uint8_t *data, const unsigned int size)
 
     AUDIO_AudioPathOff();
 
-    /* FSK块断电复位30ms (V9/losehu定案): 上次TX或Yan RX驻留的FSK解调器/
+    /* FSK块断电复位30ms (V9/losehu定案): 上次TX驻留的FSK解调器/
        字节计数器残留会污染本次发送(FIFO欠载垫同步字, 交替/首帧必败) */
     BK4819_WriteRegister(BK4819_REG_58, 0x0000);
     SYSTEM_DelayMs(30);

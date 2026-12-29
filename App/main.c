@@ -41,6 +41,9 @@
 #endif
 
 #include "app/app.h"
+#ifdef ENABLE_DOPPLER
+    #include "app/doppler/doppler_app.h"
+#endif
 #include "app/dtmf.h"
 #include "app/mdc1200.h"
 
@@ -218,11 +221,11 @@ void Main(void)
     }
     else
     {
-        UI_DisplayWelcome();
+        const bool haveBootImage = UI_DisplayWelcome();
 
         BACKLIGHT_TurnOn();
 
-        if (gEeprom.POWER_ON_DISPLAY_MODE != POWER_ON_DISPLAY_MODE_NONE)
+        if (haveBootImage)
         {   // 2.55 second boot-up screen
             while (boot_counter_10ms > 0)
             {
@@ -319,6 +322,12 @@ void Main(void)
     #endif
 
     while (true) {
+#ifdef ENABLE_DOPPLER
+        if (gDopplerRequested) {
+            gDopplerRequested = false;
+            APP_RunDoppler();
+        }
+#endif
         APP_Update();
 
         if (gNextTimeslice) {

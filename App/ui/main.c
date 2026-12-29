@@ -45,7 +45,6 @@
 #endif
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #ifdef ENABLE_AM_FIX
     #include "am_fix.h"
 #endif
@@ -119,71 +118,15 @@ const char *VfoStateStr[] = {
        [VFO_STATE_VOLTAGE_HIGH]="VOLT HIGH"
 };
 
-#if defined(ENABLE_FEAT_F4HWN) || defined(ENABLE_FMRADIO)
+#ifdef ENABLE_FEAT_F4HWN
 static void UI_DisplayMainFrequencySelection(void)
 {
     char frequency_text[16];
+    const char *input = INPUTBOX_GetAscii();
+    const uint32_t frequency = gEeprom.VfoInfo[gEeprom.TX_VFO].pRX->Frequency;
+    const int mhz_digits = frequency >= _1GHz_in_KHz ? 4 : 3;
 
-#ifdef ENABLE_FMRADIO
-    if (gScreenToDisplay == DISPLAY_FM) {
-        const bool scanning = gFM_ScanState != FM_SCAN_OFF;
-        const bool scanning_presets = scanning && gFM_AutoScan;
-        const bool selecting_preset = gEeprom.FM_IsMrMode || gAskToSave;
-        const char *input = gInputBoxIndex ? INPUTBOX_GetAscii() : NULL;
-        const unsigned int frequency = gEeprom.FM_FrequencyPlaying;
-        char label[8];
-
-        if (input && !selecting_preset)
-            snprintf(frequency_text, sizeof(frequency_text), "%.3s.%.1s", input, input + 3);
-        else
-            snprintf(frequency_text, sizeof(frequency_text), "%u.%u", frequency / 10u, frequency % 10u);
-
-        snprintf(label, sizeof(label), "FM%u", (unsigned int)gEeprom.FM_Band + 1u);
-        UI_PrintStringSmallNormal(label, 2, 0, 1);
-        UI_PrintStringSmallNormal("MHz", 104, 0, 1);
-
-        if (gAskToSave || scanning_presets || (!scanning && gEeprom.FM_IsMrMode)) {
-            if (input && selecting_preset)
-                snprintf(label, sizeof(label), "CH%.2s", input);
-            else {
-                const unsigned int slot = gAskToSave || scanning_presets ? gFM_ChannelPosition : gEeprom.FM_SelectedChannel;
-                snprintf(label, sizeof(label), "CH%02u", slot + 1u);
-            }
-            UI_PrintStringSmallNormal(label, 98, 0, 6);
-        }
-
-#ifdef ENABLE_CHINESE
-        const bool chinese = gUiLanguage == UI_LANGUAGE_CN;
-#else
-        const bool chinese = false;
-#endif
-        const char *status = NULL;
-        if (gAskToSave)
-            status = chinese ? "保存?" : "SAVE?";
-        else if (gAskToDelete)
-            status = chinese ? "删除?" : "DEL?";
-        else if (scanning)
-            status = scanning_presets ? (chinese ? "自动搜台" : "A-SCAN")
-                                      : (chinese ? "搜台" : "M-SCAN");
-
-        if (status) {
-#ifdef ENABLE_CHINESE
-            if (chinese)
-                UI_PrintStringSmallAtPixel(status, 2, 2, 47, 59, 0);
-            else
-#endif
-                UI_PrintStringSmallNormal(status, 2, 0, 6);
-        }
-    } else
-#endif
-    {
-        const char *input = INPUTBOX_GetAscii();
-        const uint32_t frequency = gEeprom.VfoInfo[gEeprom.TX_VFO].pRX->Frequency;
-        const int mhz_digits = frequency >= _1GHz_in_KHz ? 4 : 3;
-
-        snprintf(frequency_text, sizeof(frequency_text), "%.*s.%.3s", mhz_digits, input, input + mhz_digits);
-    }
-
+    snprintf(frequency_text, sizeof(frequency_text), "%.*s.%.3s", mhz_digits, input, input + mhz_digits);
     UI_PrintString(frequency_text, 0, LCD_WIDTH, 3, 8);
 }
 #endif
@@ -257,7 +200,7 @@ static void DualVfoHeaderRight(unsigned int vfoIdx, char *out, size_t outLen)
 #else
     const char *bw = (v->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "WIDE" : "NAR";
 #endif
-    snprintf(out, outLen, "%s %s", gModulationStr[v->Modulation], bw);
+    snprintf(out, outLen, "%s %s", v->ModulationAuto ? "AUTO" : gModulationStr[v->Modulation], bw);
 }
 
 /* 最小字宽约 4px；S 表左侧清空到该列，与频率区错开 */
@@ -629,7 +572,7 @@ static void DualVfoDrawMainFreq2x(unsigned int vfoIdx, uint32_t frequency, bool 
         const uint8_t xf = DualVfoU8g2_MainFreqComputeDrawX(frequency, x0);
         /* 仅主频 u8g2 数字（含末两位）用 xf 右移；Tx 偏置小字仍按名义左缘 x0 居中，避免牵动其它元素 */
         DualVfoDrawTxOffsetSmallCentered(vfoIdx, DV_TXOFS_GAP_L_MAIN, x0, (uint8_t)(DV_Y_TOP_CH + 3u));
-        DualVfoU8g2_DrawMainFreqStrip(frequency, xf, (uint8_t)(DV_Y_TOP_CH + 11u));
+        DualVfoU8g2_DrawMainFreqStrip(frequency, xf, (uint8_t)(DV_Y_TOP_CH + 11u), false, NULL);
         if (invertTail)
             DualVfoXorHStripColumns(xf, DV_Y_TOP_CH, (uint8_t)(DV_Y_TOP_CH + 11u));
     }
@@ -2041,8 +1984,7 @@ void UI_DisplayMicBarTxPopup(bool main_screen_just_redrawn)
 }
 #endif /* ENABLE_AUDIO_BAR */
 
-/* Shared Rx ID popup: phone icon + Yan callsign, or phone icon + MDC hex ID. */
-void UI_DisplayYanIdRxPopup(void)
+static void UI_DisplayMainMdcIdPopup(void)
 {
     const int16_t box_w = 90;
     const int16_t box_h = 20;
@@ -2068,21 +2010,15 @@ void UI_DisplayYanIdRxPopup(void)
     int16_t x;
     int16_t y;
 
-    if (gScreenToDisplay != DISPLAY_MAIN)
+    if (gScreenToDisplay != DISPLAY_MAIN || !MDC1200_AppRxEnabled() ||
+        gMdcId_RX_timeout == 0 || gMdcId_RX == 0)
         return;
 
-    if (gMdcId_RX_timeout > 0 && gMdcId_RX != 0) {
-        if (gMdcCallsign[0]) {
-            memset(id_text, 0, sizeof(id_text));
-            strncpy(id_text, gMdcCallsign, sizeof(id_text) - 1);
-        } else {
-            MENU_Hex4(id_text, gMdcId_RX);
-        }
-    } else if (gYanId_RX[0] != 0 && gYanId_RX_timeout > 0) {
+    if (gMdcCallsign[0]) {
         memset(id_text, 0, sizeof(id_text));
-        strncpy(id_text, gYanId_RX, sizeof(id_text) - 1);
+        strncpy(id_text, gMdcCallsign, sizeof(id_text) - 1);
     } else {
-        return;
+        MENU_Hex4(id_text, gMdcId_RX);
     }
 
     text_w = (uint8_t)(strlen(id_text) * pitch);
@@ -2125,13 +2061,6 @@ void UI_DisplayYanIdRxPopup(void)
     UI_DrawLineBuffer(gFrameBuffer, x1 + 1, y2 + 1, x2 + 1, y2 + 1, true);
 
     ST7565_BlitFullScreen();
-}
-
-static void UI_DisplayMainRxIdPopups(void)
-{
-    if ((gMdcId_RX_timeout > 0 && gMdcId_RX != 0 && MDC1200_AppRxEnabled()) ||
-        (gYanId_RX_timeout > 0 && gYanId_RX[0] != 0 && YAN_RF_ReceiveEnabled()))
-        UI_DisplayYanIdRxPopup();
 }
 
 #ifdef ENABLE_FEAT_F4HWN
@@ -2195,12 +2124,7 @@ static void F4HWN_RequestStatusBarIfTopRssiSnapshotChanged(void)
         (gScreenToDisplay == DISPLAY_MAIN && !gAirCopyBootMode &&
          gEeprom.DUAL_WATCH == DUAL_WATCH_OFF && gEeprom.CROSS_BAND_RX_TX == CROSS_BAND_OFF);
     const bool on_scanner = (gScreenToDisplay == DISPLAY_SCANNER);
-#ifdef ENABLE_FMRADIO
-    const bool on_fm = (gScreenToDisplay == DISPLAY_FM);
-#else
-    const bool on_fm = false;
-#endif
-    if (!on_menu && !on_main_only && !on_scanner && !on_fm)
+    if (!on_menu && !on_main_only && !on_scanner)
         return;
 
     const bool     rx_active = FUNCTION_IsRx();
@@ -2497,20 +2421,16 @@ void UI_MAIN_PrintAGC(bool now)
 void UI_MAIN_TimeSlice500ms(void)
 {
 #ifdef ENABLE_FEAT_F4HWN
-    {
-        const bool status_bar_rssi_slice =
-            (gScreenToDisplay == DISPLAY_MENU) || (gScreenToDisplay == DISPLAY_SCANNER)
-#ifdef ENABLE_FMRADIO
-            || (gScreenToDisplay == DISPLAY_FM)
-#endif
-            ;
-        if (status_bar_rssi_slice) {
-            F4HWN_UpdateGvfoRssiBarLevelForStatusBar();
-            F4HWN_RequestStatusBarIfTopRssiSnapshotChanged();
-        }
+    if (gScreenToDisplay == DISPLAY_MENU || gScreenToDisplay == DISPLAY_SCANNER) {
+        F4HWN_UpdateGvfoRssiBarLevelForStatusBar();
+        F4HWN_RequestStatusBarIfTopRssiSnapshotChanged();
     }
 #endif
     if (gScreenToDisplay == DISPLAY_MAIN) {
+#ifdef ENABLE_FMRADIO
+        if (FM_IsBroadcastActive())
+            return;
+#endif
 #ifdef ENABLE_AGC_SHOW_DATA
         UI_MAIN_PrintAGC(true);
         return;
@@ -2559,12 +2479,15 @@ void UI_DisplayMain(void)
     }
 
 #ifdef ENABLE_FMRADIO
-    if (gScreenToDisplay == DISPLAY_FM) {
-        UI_DisplayMainFrequencySelection();
-#ifdef ENABLE_FEAT_F4HWN
-        if (gEeprom.KEY_LOCK && gKeypadLocked > 0)
-            UI_DisplayUnlockKeyboard(-10);
+    const bool broadcast = FM_IsBroadcastActive();
+#else
+    const bool broadcast = false;
 #endif
+
+#if defined(ENABLE_FMRADIO) && !defined(ENABLE_FEAT_F4HWN)
+    if (broadcast) {
+        snprintf(String, sizeof(String), "WFM %u.%u", gEeprom.FM_FrequencyPlaying / 10u, gEeprom.FM_FrequencyPlaying % 10u);
+        UI_PrintString(String, 0, LCD_WIDTH, 3, 8);
         ST7565_BlitFullScreen();
         return;
     }
@@ -2584,7 +2507,7 @@ void UI_DisplayMain(void)
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    if (DualVfoMainFreqEntryScreen() && !(gEeprom.KEY_LOCK && gKeypadLocked > 0))
+    if (!broadcast && DualVfoMainFreqEntryScreen() && !keyboardLocked)
     {
         UI_DisplayMainFrequencySelection();
         goto display_main_after_vfo_loop;
@@ -2593,7 +2516,7 @@ void UI_DisplayMain(void)
 
     // 主页面 (MAIN ONLY) 定制布局：横线、计时、大矩形 + 左侧条、信道/频率、底部两按钮
 #ifdef ENABLE_FEAT_F4HWN
-    if (isMainOnly() && !gAirCopyBootMode && gScreenToDisplay == DISPLAY_MAIN) {
+    if ((broadcast || isMainOnly()) && !gAirCopyBootMode && gScreenToDisplay == DISPLAY_MAIN) {
         const uint8_t vfo = gEeprom.TX_VFO;
         const VFO_Info_t *pVfo = &gEeprom.VfoInfo[vfo];
 
@@ -2625,6 +2548,19 @@ void UI_DisplayMain(void)
         {
             const int slotY = 4;
             const int rightEdge = (int)(LCD_WIDTH - 1);
+#ifdef ENABLE_FMRADIO
+            if (broadcast) {
+                const bool scanPresets = gFM_ScanState != FM_SCAN_OFF && gFM_AutoScan;
+                if (gAskToSave || scanPresets || gEeprom.FM_IsMrMode) {
+                    const uint8_t slot = (gAskToSave || scanPresets) ? gFM_ChannelPosition : gEeprom.FM_SelectedChannel;
+                    if (gInputBoxIndex)
+                        snprintf(String, sizeof(String), "CH%.2s", INPUTBOX_GetAscii());
+                    else
+                        snprintf(String, sizeof(String), "CH%02u", slot + 1u);
+                    DualVfoU8g2_DrawSmallText(String, 126u - DualVfoU8g2_GetSmallTextWidth(String), slotY, true);
+                }
+            } else
+#endif
             if (FUNCTION_IsRx()) {
                 char dBmStr[12];
                 const uint8_t b = (gRxVfo->Band < BAND_N_ELEM) ? gRxVfo->Band : BAND6_400MHz;
@@ -2677,78 +2613,115 @@ void UI_DisplayMain(void)
         // 再画信道名覆盖被误清的部分。
         {
             uint32_t f = (gCurrentFunction == FUNCTION_TRANSMIT) ? pVfo->pTX->Frequency : pVfo->pRX->Frequency;
-            DualVfoU8g2_DrawMainFreqStrip(f, contentX, 30);
+            const char *input = NULL;
+#ifdef ENABLE_FMRADIO
+            if (broadcast) {
+                f = (uint32_t)gEeprom.FM_FrequencyPlaying * 10000u;
+                if (gInputBoxIndex && !gEeprom.FM_IsMrMode && !gAskToSave)
+                    input = INPUTBOX_GetAscii();
+            }
+#endif
+            DualVfoU8g2_DrawMainFreqStrip(f, contentX, 30, broadcast, input);
         }
 
-        if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo])) {
-            char chName[24];
-            SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
+        if (!broadcast) {
+            if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo])) {
+                char chName[24];
+                SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
 #ifdef ENABLE_CHINESE
-            if (SETTINGS_ChannelNameHasCjkUtf8(chName))
-                UI_PrintStringSmallAtPixel(chName, contentX, contentX, 1 * 8 + 4, 1 * 8 + 15 + 4, 0);
-            else if (chName[0])
+                if (SETTINGS_ChannelNameHasCjkUtf8(chName))
+                    UI_PrintStringSmallAtPixel(chName, contentX, contentX, 1 * 8 + 4, 1 * 8 + 15 + 4, 0);
+                else if (chName[0])
 #else
-            if (chName[0])
+                if (chName[0])
 #endif
-                UI_PrintStringSmallNormal(chName, contentX, contentX, 1);
-        } else {
-            UI_PrintStringSmallNormal("VFO", contentX, contentX, 1);
+                    UI_PrintStringSmallNormal(chName, contentX, contentX, 1);
+            } else {
+                UI_PrintStringSmallNormal("VFO", contentX, contentX, 1);
+            }
         }
 
         // 方框底边：与上边/右边同样用 1 像素线画
         UI_DrawLineBuffer(gFrameBuffer, rectX0, rectY1, LCD_WIDTH - 1, rectY1, true);
 
         // 方框下两行：第一行 time: 计时，第二行 亚音，均右对齐；整体上移 1px
-        const int line1Y = 33, line2Y = 39;
-#ifdef ENABLE_FEAT_F4HWN_RX_TX_TIMER
-        {
-            uint16_t t = (FUNCTION_IsRx()) ? (3600 - gRxTimerCountdown_500ms / 2) : (gTxTimerCountdown_500ms / 2);
-            uint16_t m = t / 60;
-            uint8_t s = (uint8_t)(t % 60);
-            sprintf(String, "time: %02u:%02u", (unsigned)m, s);
-            const int w1 = (int)DualVfoU8g2_GetSmallTextWidth(String);
-            const int x1 = 127 - w1;
-            DualVfoU8g2_DrawSmallText(String, (uint8_t)(x1 > 0 ? x1 : 0), (uint8_t)(line1Y + 2), true);
-        }
+#ifdef ENABLE_FMRADIO
+        if (broadcast) {
+            const char *status = NULL;
+#ifdef ENABLE_CHINESE
+            const bool chinese = gUiLanguage == UI_LANGUAGE_CN;
+#else
+            const bool chinese = false;
+#endif
+            if (gAskToSave)
+                status = chinese ? "保存?" : "SAVE?";
+            else if (gAskToDelete)
+                status = chinese ? "删除?" : "DEL?";
+            else if (gFM_ScanState != FM_SCAN_OFF)
+                status = gFM_AutoScan ? (chinese ? "自动搜台" : "A-SCAN") : (chinese ? "搜台" : "SCAN");
+
+            if (status) {
+#ifdef ENABLE_CHINESE
+                if (chinese)
+                    UI_PrintStringSmallAtPixel(status, contentX, 0, 44, 55, 0);
+                else
+#endif
+                    UI_PrintStringSmallNormal(status, contentX, 0, 4);
+            }
+        } else
 #endif
         {
-            char toneBuf[48];
-            uint8_t pos = 0;
-            const FREQ_Config_t *pRx = &pVfo->freq_config_RX;
-            const FREQ_Config_t *pTx = &pVfo->freq_config_TX;
-            if (pRx->CodeType != CODE_TYPE_OFF) {
-                if (pRx->CodeType == CODE_TYPE_CONTINUOUS_TONE) {
-                    pos += sprintf(
-                        toneBuf + pos,
-                        "RCT: %u.%u",
-                        (unsigned)(CTCSS_Options[pRx->Code] / 10),
-                        (unsigned)(CTCSS_Options[pRx->Code] % 10));
-                } else if (pRx->CodeType == CODE_TYPE_DIGITAL) {
-                    pos += sprintf(toneBuf + pos, "R: DCS%03oN", (unsigned)DCS_Options[pRx->Code]);
-                } else {
-                    pos += sprintf(toneBuf + pos, "R: DCS%03oI", (unsigned)DCS_Options[pRx->Code]);
-                }
-                if (pTx->CodeType != CODE_TYPE_OFF)
-                    toneBuf[pos++] = ' ';
+            const int line1Y = 33, line2Y = 39;
+#ifdef ENABLE_FEAT_F4HWN_RX_TX_TIMER
+            {
+                uint16_t t = (FUNCTION_IsRx()) ? (3600 - gRxTimerCountdown_500ms / 2) : (gTxTimerCountdown_500ms / 2);
+                uint16_t m = t / 60;
+                uint8_t s = (uint8_t)(t % 60);
+                sprintf(String, "time: %02u:%02u", (unsigned)m, s);
+                const int w1 = (int)DualVfoU8g2_GetSmallTextWidth(String);
+                const int x1 = 127 - w1;
+                DualVfoU8g2_DrawSmallText(String, (uint8_t)(x1 > 0 ? x1 : 0), (uint8_t)(line1Y + 2), true);
             }
-            if (pTx->CodeType != CODE_TYPE_OFF) {
-                if (pTx->CodeType == CODE_TYPE_CONTINUOUS_TONE) {
-                    pos += sprintf(
-                        toneBuf + pos,
-                        "TCT: %u.%u",
-                        (unsigned)(CTCSS_Options[pTx->Code] / 10),
-                        (unsigned)(CTCSS_Options[pTx->Code] % 10));
-                } else if (pTx->CodeType == CODE_TYPE_DIGITAL) {
-                    pos += sprintf(toneBuf + pos, "T: DCS%03oN", (unsigned)DCS_Options[pTx->Code]);
-                } else {
-                    pos += sprintf(toneBuf + pos, "T: DCS%03oI", (unsigned)DCS_Options[pTx->Code]);
+#endif
+            {
+                char toneBuf[48];
+                uint8_t pos = 0;
+                const FREQ_Config_t *pRx = &pVfo->freq_config_RX;
+                const FREQ_Config_t *pTx = &pVfo->freq_config_TX;
+                if (pRx->CodeType != CODE_TYPE_OFF) {
+                    if (pRx->CodeType == CODE_TYPE_CONTINUOUS_TONE) {
+                        pos += sprintf(
+                            toneBuf + pos,
+                            "RCT: %u.%u",
+                            (unsigned)(CTCSS_Options[pRx->Code] / 10),
+                            (unsigned)(CTCSS_Options[pRx->Code] % 10));
+                    } else if (pRx->CodeType == CODE_TYPE_DIGITAL) {
+                        pos += sprintf(toneBuf + pos, "R: DCS%03oN", (unsigned)DCS_Options[pRx->Code]);
+                    } else {
+                        pos += sprintf(toneBuf + pos, "R: DCS%03oI", (unsigned)DCS_Options[pRx->Code]);
+                    }
+                    if (pTx->CodeType != CODE_TYPE_OFF)
+                        toneBuf[pos++] = ' ';
                 }
-            }
-            toneBuf[pos] = '\0';
-            if (pos > 0) {
-                const int w2 = (int)DualVfoU8g2_GetSmallTextWidth(toneBuf);
-                const int x2 = 127 - w2;
-                DualVfoU8g2_DrawSmallText(toneBuf, (uint8_t)(x2 > 0 ? x2 : 0), (uint8_t)(line2Y + 2), true);
+                if (pTx->CodeType != CODE_TYPE_OFF) {
+                    if (pTx->CodeType == CODE_TYPE_CONTINUOUS_TONE) {
+                        pos += sprintf(
+                            toneBuf + pos,
+                            "TCT: %u.%u",
+                            (unsigned)(CTCSS_Options[pTx->Code] / 10),
+                            (unsigned)(CTCSS_Options[pTx->Code] % 10));
+                    } else if (pTx->CodeType == CODE_TYPE_DIGITAL) {
+                        pos += sprintf(toneBuf + pos, "T: DCS%03oN", (unsigned)DCS_Options[pTx->Code]);
+                    } else {
+                        pos += sprintf(toneBuf + pos, "T: DCS%03oI", (unsigned)DCS_Options[pTx->Code]);
+                    }
+                }
+                toneBuf[pos] = '\0';
+                if (pos > 0) {
+                    const int w2 = (int)DualVfoU8g2_GetSmallTextWidth(toneBuf);
+                    const int x2 = 127 - w2;
+                    DualVfoU8g2_DrawSmallText(toneBuf, (uint8_t)(x2 > 0 ? x2 : 0), (uint8_t)(line2Y + 2), true);
+                }
             }
         }
 
@@ -2766,8 +2739,15 @@ void UI_DisplayMain(void)
             gFrameBuffer[btnLY][x] = 0xFF;
         gFrameBuffer[btnLY][sepX] = 0x00;
 
-        UI_PrintStringSmallNormalNegative("Menu", btnLX0, btnLX1, btnLY);
-        UI_PrintStringSmallNormalNegative(gModulationStr[pVfo->Modulation], btnRX0, btnRX1, btnLY);
+
+#ifdef ENABLE_FMRADIO
+        const char *leftLabel = broadcast ? (gEeprom.FM_IsMrMode && !gAskToSave ? "DEL" : "SAVE") : "Menu";
+#else
+        const char *leftLabel = "Menu";
+#endif
+        UI_PrintStringSmallNormalNegative(leftLabel, btnLX0, btnLX1, btnLY);
+        const char *modulation = pVfo->ModulationAuto ? "AUTO" : gModulationStr[pVfo->Modulation];
+        UI_PrintStringSmallNormalNegative(broadcast ? "WFM" : modulation, btnRX0, btnRX1, btnLY);
 
         // 键盘锁定时，在主页内容之上显示解锁提示框
         // main only 和双守使用相同的偏移，确保显示位置完全一致
@@ -2775,7 +2755,8 @@ void UI_DisplayMain(void)
             UI_DisplayUnlockKeyboard(-10);  // 统一使用 -10
         }
 
-        UI_DisplayMainRxIdPopups();
+        if (!broadcast)
+            UI_DisplayMainMdcIdPopup();
         ST7565_BlitFullScreen();
         return;
     }
@@ -3446,12 +3427,12 @@ void UI_DisplayMain(void)
                     s = code_list[code_type];
 #ifdef ENABLE_FEAT_F4HWN
                 if(gCurrentFunction != FUNCTION_TRANSMIT || activeTxVFO != vfo_num)
-                    t = gModulationStr[mod];
+                    t = vfoInfo->ModulationAuto ? "AUTO" : gModulationStr[mod];
 #endif
                 break;
             }
             default:
-                t = gModulationStr[mod];
+                t = vfoInfo->ModulationAuto ? "AUTO" : gModulationStr[mod];
             break;
         }
 
@@ -3871,7 +3852,7 @@ display_main_after_vfo_loop:
     //#endif
 #endif
 
-    UI_DisplayMainRxIdPopups();
+    UI_DisplayMainMdcIdPopup();
 
 #ifdef ENABLE_FEAT_F4HWN
     ST7565_BlitMainPerMode();

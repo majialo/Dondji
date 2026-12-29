@@ -429,10 +429,7 @@ const t_menu_item MenuList[] =
     MENU_ENTRY("BatSav", MENU_SAVE), // was "SAVE"
     MENU_ENTRY("BatTxt", MENU_BAT_TXT),
     MENU_ENTRY("Mic", MENU_MIC),
-    MENU_ENTRY("POnMsg", MENU_PONMSG),
-    MENU_ENTRY("BootHnt", MENU_BOOT_HINT),
     MENU_ENTRY("BootSnd", MENU_BOOT_SOUND),
-    MENU_ENTRY("Airplt", MENU_BREATH), /* 飞机灯 */
     MENU_ENTRY("BLTime", MENU_ABR), // was "ABR"
     MENU_ENTRY("BLMin", MENU_ABR_MIN),
     MENU_ENTRY("BLMax", MENU_ABR_MAX),
@@ -443,8 +440,6 @@ const t_menu_item MenuList[] =
 #endif
     MENU_ENTRY("Roger", MENU_ROGER),
     MENU_ENTRY("MDC ID", MENU_MDC_ID),
-    MENU_ENTRY("Yan ID", MENU_YAN_ID),
-    MENU_ENTRY("Yan Rx", MENU_YAN_ID_RX),
     MENU_ENTRY("MDC Rx", MENU_MDC_ID_RX),
     MENU_ENTRY("STE", MENU_STE),
     MENU_ENTRY("RP STE", MENU_RP_STE),
@@ -630,19 +625,11 @@ const char* const gSubMenu_PTT_ID[] =
     "APOLLO\nQUINDAR"
 };
 
-const char gSubMenu_PONMSG[][8] =
-{
-    "None",
-    "Default",
-    "Logo",
-};
-
 const char gSubMenu_ROGER[][8] =
 {
     "OFF",
     "ROGER",
     "MDC",
-    "Yan ID",
     "Custom1",
     "Custom2",
     "Custom3"
@@ -695,13 +682,6 @@ const char gSubMenu_LANGUAGE[][8] =
 {
     "English",
     "\xE4\xB8\xAD\xE6\x96\x87"
-};
-
-const char gSubMenu_BOOT_HINT[][14] =
-{
-    "Dondji",
-    "Beautiful BJ",
-    "happy 55th"
 };
 
 const char gSubMenu_BATTYP[][12] =
@@ -973,7 +953,7 @@ static void UI_MENU_DrawMemNameSymbolSixPack(unsigned int x1, unsigned int x2)
 }
 
 #ifdef ENABLE_CHINESE
-/* 命名信道 / Yan ID 编辑页（中/英共用；拼音/汉字条仅中文语言） */
+/* 命名信道 / MDC ID 编辑页（中/英共用；拼音/汉字条仅中文语言） */
 static void UI_MENU_DrawMemNameEdit(unsigned int sub_val_x1, unsigned int candidate_x1, unsigned int sub_val_x2, size_t max_b)
 {
     const uint8_t y_mode = 20u;
@@ -1838,7 +1818,10 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_AM:
-            strcpy(String, SUBV(gModulationStr[gSubMenuSelection], gSubMenu_MODULATION_CN[gSubMenuSelection]));
+            if (gSubMenuSelection == MODULATION_UKNOWN)
+                strcpy(String, SUBV("AUTO", "自动"));
+            else
+                strcpy(String, SUBV(gModulationStr[gSubMenuSelection], gSubMenu_MODULATION_CN[gSubMenuSelection]));
             break;
 
         case MENU_AUTOLK:
@@ -2290,45 +2273,7 @@ void UI_DisplayMenu(void)
             break;
 #endif
 
-        case MENU_PONMSG:
-            strcpy(String, SUBV(gSubMenu_PONMSG[gSubMenuSelection], gSubMenu_PONMSG_CN[gSubMenuSelection]));
-            break;
-
-        case MENU_BOOT_HINT:
-            if (gSubMenuSelection == 1 && !gIsInSubMenu)
-            {
-#ifdef ENABLE_CHINESE
-                if (gUiLanguage == UI_LANGUAGE_CN)
-                {
-                    strcpy(String, "\xe9\xad\x85\xe5\x8a\x9b\n\xe5\x8c\x97\xe4\xba\xac");
-                }
-                else
-#endif
-                {
-                    strcpy(String, "Beautiful\nBJ");
-                }
-            }
-            else if (gSubMenuSelection == 2 && !gIsInSubMenu)
-            {
-#ifdef ENABLE_CHINESE
-                if (gUiLanguage == UI_LANGUAGE_CN)
-                {
-                    strcpy(String, "\xe4\xba\x94\xe4\xba\x94\xe8\x8a\x82\n\xe7\xba\xaa\xe5\xbf\xb5\xe7\x89\x88");
-                }
-                else
-#endif
-                {
-                    strcpy(String, "happy\n55th");
-                }
-            }
-            else
-            {
-                strcpy(String, SUBV(gSubMenu_BOOT_HINT[gSubMenuSelection], gSubMenu_BOOT_HINT_CN[gSubMenuSelection]));
-            }
-            break;
-
         case MENU_BOOT_SOUND:
-        case MENU_BREATH:
             strcpy(String, SUBV(gSubMenu_OFF_ON[gSubMenuSelection], gSubMenu_OFF_ON_CN[gSubMenuSelection]));
             break;
 
@@ -2802,32 +2747,19 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_MDC_ID:
-        case MENU_YAN_ID:
             if (gIsInSubMenu && edit_index >= 0)
             {
                 unsigned int sub_val_x1 = menu_value_x1 + 6u; /* clear arrow, same as MEM_NAME */
                 unsigned int sub_val_x2 = menu_item_x2;
-                const size_t edit_len = (UI_MENU_GetCurrentMenuId() == MENU_MDC_ID)
-                    ? 4u
-                    : (size_t)YAN_ID_LEN;
 #ifdef ENABLE_CHINESE
-                UI_MENU_DrawMemNameEdit(sub_val_x1, menu_value_x1, sub_val_x2, edit_len);
+                UI_MENU_DrawMemNameEdit(sub_val_x1, menu_value_x1, sub_val_x2, 4u);
 #else
                 UI_PrintStringSmallAtPixel(edit, (uint8_t)sub_val_x1, (uint8_t)sub_val_x2, 28u, 35u, 0u);
 #endif
                 already_printed = true;
                 break;
             }
-            if (UI_MENU_GetCurrentMenuId() == MENU_MDC_ID)
-                MENU_Hex4(String, gMDC1200_ID);
-            else if (gEeprom.yan_id[0])
-                strncpy(String, gEeprom.yan_id, sizeof(String) - 1);
-            else
-                strcpy(String, "--");
-            break;
-
-        case MENU_YAN_ID_RX:
-            strcpy(String, SUBV(gSubMenu_OFF_ON[gSubMenuSelection], gSubMenu_OFF_ON_CN[gSubMenuSelection]));
+            MENU_Hex4(String, gMDC1200_ID);
             break;
 
         case MENU_MDC_ID_RX:
@@ -3083,35 +3015,6 @@ void UI_DisplayMenu(void)
                         i++;
                     lines--;
                 }
-            }
-            else if (len > 0u && lines == 2u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_BOOT_HINT &&
-                     !gIsInSubMenu &&
-                     (gSubMenuSelection == 1 || gSubMenuSelection == 2))
-            {
-                const uint8_t line_draw_mode = (uint8_t)(gUiLanguage == UI_LANGUAGE_CN ? 3u : 0u);
-                const char *first_line_text = String;
-                const char *second_line_text = String;
-                const uint8_t boot_hint_two_line_down_offset_px = 3u;
-                uint8_t first_line_y_start = (uint8_t)(y * 8u);
-                uint8_t first_line_y_end = (uint8_t)(first_line_y_start + 11u);
-                uint8_t second_line_y_start = first_line_y_start;
-                uint8_t second_line_y_end = first_line_y_end;
-                size_t first_line_length = strlen(first_line_text);
-                size_t second_line_offset = 0u;
-
-                second_line_offset = first_line_length + 1u;
-                second_line_text = String + second_line_offset;
-                second_line_y_start = SF_after_2px(first_line_y_start, CH_CN_H);
-                second_line_y_start = (uint8_t)(second_line_y_start + 5u);
-                second_line_y_end = (uint8_t)(second_line_y_start + 11u);
-                first_line_y_start = (uint8_t)(first_line_y_start + boot_hint_two_line_down_offset_px);
-                first_line_y_end = (uint8_t)(first_line_y_start + 11u);
-                second_line_y_start = (uint8_t)(second_line_y_start + boot_hint_two_line_down_offset_px);
-                second_line_y_end = (uint8_t)(second_line_y_start + 11u);
-
-                UI_PrintStringSmallAtPixel(first_line_text, sub_val_x1, sub_val_x2, first_line_y_start, first_line_y_end, line_draw_mode);
-                UI_PrintStringSmallAtPixel(second_line_text, sub_val_x1, sub_val_x2, second_line_y_start, second_line_y_end, line_draw_mode);
             }
             else if (len > 0u && lines == 2u &&
                      (UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||

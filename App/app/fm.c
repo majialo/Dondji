@@ -79,9 +79,7 @@ static void Key_FUNC(KEY_Code_t Key, uint8_t state);
 
 bool FM_CheckValidChannel(uint8_t Channel)
 {
-    return  Channel < ARRAY_SIZE(gFM_Channels) && 
-            gFM_Channels[Channel] >= BK1080_GetFreqLoLimit(gEeprom.FM_Band) && 
-            gFM_Channels[Channel] < BK1080_GetFreqHiLimit(gEeprom.FM_Band);
+    return Channel < ARRAY_SIZE(gFM_Channels) && BK1080_IsFrequencyValid(gFM_Channels[Channel]);
 }
 
 uint8_t FM_FindNextChannel(uint8_t Channel, uint8_t Direction)
@@ -106,7 +104,8 @@ uint8_t FM_FindSaveChannel(uint16_t Frequency)
     for (uint8_t i = 0; i < FM_CHANNELS_MAX; i++) {
         if (gFM_Channels[i] == Frequency)
             return i;
-        if (firstEmpty == 0xFF && gFM_Channels[i] == 0xFFFF)
+        // Legacy presets outside the fixed band can be replaced when saving.
+        if (firstEmpty == 0xFF && !BK1080_IsFrequencyValid(gFM_Channels[i]))
             firstEmpty = i;
     }
 
@@ -135,8 +134,23 @@ int FM_ConfigureChannelState(void)
     return 0;
 }
 
+bool FM_IsBroadcastActive(void)
+{
+    return gFmRadioMode && gCurrentFunction == FUNCTION_FOREGROUND &&
+           gFM_RestoreCountdown_10ms == 0;
+}
+
+void FM_ClearInput(void)
+{
+    gInputBoxIndex = 0;
+    gAskToSave = false;
+    gAskToDelete = false;
+    HideFKeyIcon();
+}
+
 void FM_TurnOff(void)
 {
+    FM_ClearInput();
     gFmRadioMode              = false;
     gFM_ScanState             = FM_SCAN_OFF;
     gFM_RestoreCountdown_10ms = 0;
@@ -169,16 +183,13 @@ void FM_EraseChannels(void)
     memset(gFM_Channels, 0xFF, sizeof(gFM_Channels));
 }
 
-uint16_t FM_WrapFrequency(uint16_t Frequency) {
-    const uint16_t freqLoLimit = BK1080_GetFreqLoLimit(gEeprom.FM_Band);
-    const uint16_t freqHiLimit = BK1080_GetFreqHiLimit(gEeprom.FM_Band);
-
-    if (Frequency < freqLoLimit)
-        return freqHiLimit;
-    else if (Frequency > freqHiLimit)
-        return freqLoLimit;
-
-    return Frequency;
+static uint16_t FM_WrapFrequency(uint16_t frequency)
+{
+    if (frequency < BK1080_FREQ_MIN)
+        return BK1080_FREQ_MAX;
+    if (frequency > BK1080_FREQ_MAX)
+        return BK1080_FREQ_MIN;
+    return frequency;
 }
 
 void FM_Tune(uint16_t Frequency, int8_t Step, bool bFlag)
@@ -204,7 +215,7 @@ void FM_Tune(uint16_t Frequency, int8_t Step, bool bFlag)
 
     gFM_ScanState = Step;
 
-    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
 }
 
 void FM_PlayAndUpdate(void)
@@ -217,7 +228,7 @@ void FM_PlayAndUpdate(void)
     }
 
     FM_ConfigureChannelState();
-    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
     SETTINGS_SaveFM();
 
     gFmPlayCountdown_10ms = 0;
@@ -229,7 +240,7 @@ void FM_PlayAndUpdate(void)
     gEnableSpeaker   = true;
 }
 
-int FM_CheckFrequencyLock(uint16_t Frequency, uint16_t LowerLimit)
+static int FM_CheckFrequencyLock(uint16_t Frequency)
 {
     const uint16_t Test2     = BK1080_ReadRegister(BK1080_REG_07);
     const uint16_t Deviation = BK1080_REG_07_GET_FREQD(Test2);
@@ -254,13 +265,13 @@ int FM_CheckFrequencyLock(uint16_t Frequency, uint16_t LowerLimit)
         RETURN(-1);
 
     // Scanning upward: previous deviation was negative (bit 11 set) or near zero
-    if (Frequency > LowerLimit && (Frequency - BK1080_BaseFrequency) == 1) {
+    if (Frequency > BK1080_FREQ_MIN && (Frequency - BK1080_BaseFrequency) == 1) {
         if (BK1080_FrequencyDeviation & 0x800 || BK1080_FrequencyDeviation < 20)
             RETURN(-1);
     }
 
     // Scanning downward: previous deviation was positive or saturated high
-    if (Frequency >= LowerLimit && (BK1080_BaseFrequency - Frequency) == 1) {
+    if (Frequency >= BK1080_FREQ_MIN && (BK1080_BaseFrequency - Frequency) == 1) {
         if ((BK1080_FrequencyDeviation & 0x800) == 0 || BK1080_FrequencyDeviation > 4075)
             RETURN(-1);
     }
@@ -299,8 +310,6 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
         INPUTBOX_Append(Key);
         gKeyInputCountdown = key_input_timeout_500ms;
 
-        gRequestDisplayScreen = DISPLAY_FM;
-
         if (State == STATE_FREQ_MODE) {
             if (gInputBoxIndex == 1) {
                 if (gInputBox[0] > 1) {
@@ -317,9 +326,8 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
 
                 Frequency = StrToUL(INPUTBOX_GetAscii());
 
-                if (Frequency < BK1080_GetFreqLoLimit(gEeprom.FM_Band) || BK1080_GetFreqHiLimit(gEeprom.FM_Band) < Frequency) {
+                if (!BK1080_IsFrequencyValid(Frequency)) {
                     gBeepToPlay           = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-                    gRequestDisplayScreen = DISPLAY_FM;
                     return;
                 }
 
@@ -328,7 +336,7 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
                 gAnotherVoiceID = (VOICE_ID_t)Key;
 #endif
                 gEeprom.FM_FrequencyPlaying = gEeprom.FM_SelectedFrequency;
-                BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+                BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
                 gRequestSaveFM = true;
                 return;
             }
@@ -348,7 +356,7 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
 #endif
                     gEeprom.FM_SelectedChannel = Channel;
                     gEeprom.FM_FrequencyPlaying = gFM_Channels[Channel];
-                    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+                    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
                     gRequestSaveFM = true;
                     return;
                 }
@@ -357,7 +365,6 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
 #ifdef ENABLE_VOICE
                 gAnotherVoiceID = (VOICE_ID_t)Key;
 #endif
-                gRequestDisplayScreen = DISPLAY_FM;
                 gInputBoxIndex = 0;
                 gFM_ChannelPosition = Channel;
                 return;
@@ -382,28 +389,16 @@ static void Key_FUNC(KEY_Code_t Key, uint8_t state)
 
         gBeepToPlay           = BEEP_1KHZ_60MS_OPTIONAL;
         HideFKeyIcon();
-        gRequestDisplayScreen = DISPLAY_FM;
-
         switch (Key) {
             case KEY_0:
                 ACTION_FM();
                 break;
 
-            case KEY_1:
-                gEeprom.FM_Band++;
-                gRequestSaveFM = true;
-                break;
-
-            // case KEY_2:
-            //  gEeprom.FM_Space = (gEeprom.FM_Space + 1) % 3;
-            //  gRequestSaveFM = true;
-            //  break;
-
             case KEY_3:
                 gEeprom.FM_IsMrMode = !gEeprom.FM_IsMrMode;
 
                 if (!FM_ConfigureChannelState()) {
-                    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+                    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
                     gRequestSaveFM = true;
                 }
                 else
@@ -452,12 +447,10 @@ static void Key_EXIT(uint8_t state)
 
             if (gInputBoxIndex) {
                 if (gInputBoxIndex != 1) {
-                    gRequestDisplayScreen = DISPLAY_FM;
                     return;
                 }
 
                 if (gInputBox[0] != 0) {
-                    gRequestDisplayScreen = DISPLAY_FM;
                     return;
                 }
             }
@@ -475,7 +468,6 @@ static void Key_EXIT(uint8_t state)
 #endif
     }
 
-    gRequestDisplayScreen = DISPLAY_FM;
 }
 
 static void Key_MENU(uint8_t state)
@@ -488,7 +480,6 @@ static void Key_MENU(uint8_t state)
         return;
     }
 
-    gRequestDisplayScreen = DISPLAY_FM;
     gBeepToPlay           = BEEP_1KHZ_60MS_OPTIONAL;
 
     HideFKeyIcon();
@@ -513,7 +504,7 @@ static void Key_MENU(uint8_t state)
                 gFM_Channels[gEeprom.FM_SelectedChannel] = 0xFFFF;
 
                 FM_ConfigureChannelState();
-                BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+                BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
 
                 gRequestSaveFM = true;
             }
@@ -537,27 +528,9 @@ static void Key_MENU(uint8_t state)
     }
 }
 
-static void Key_UP_DOWN(uint8_t state, int8_t Step)
+void FM_Step(int8_t Step)
 {
-    HideFKeyIcon();
-
-    if (state == BUTTON_EVENT_PRESSED) {
-        if (gInputBoxIndex) {
-            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-            return;
-        }
-
-        gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
-    } else if (gInputBoxIndex || state!=BUTTON_EVENT_HELD) {
-        return;
-    }
-
-    if (!gEeprom.SET_NAV) {
-        Step = -Step;
-    }
-
     if (gAskToSave) {
-        gRequestDisplayScreen = DISPLAY_FM;
         gFM_ChannelPosition   = NUMBER_AddWithWraparound(gFM_ChannelPosition, Step, 0, FM_CHANNELS_MAX - 1);
         return;
     }
@@ -569,7 +542,6 @@ static void Key_UP_DOWN(uint8_t state, int8_t Step)
         }
 
         FM_Tune(gEeprom.FM_FrequencyPlaying, Step, false);
-        gRequestDisplayScreen = DISPLAY_FM;
         return;
     }
 
@@ -593,9 +565,8 @@ static void Key_UP_DOWN(uint8_t state, int8_t Step)
     gRequestSaveFM = true;
 
 Bail:
-    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+    BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying);
 
-    gRequestDisplayScreen = DISPLAY_FM;
 }
 
 void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
@@ -612,18 +583,8 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         case KEY_MENU:
             Key_MENU(state);
             break;
-        case KEY_UP:
-        case KEY_DOWN:
-            Key_UP_DOWN(state, Key == KEY_UP ? 1 : -1);
-            break;
         case KEY_EXIT:
             Key_EXIT(state);
-            break;
-        case KEY_F:
-            GENERIC_Key_F(bKeyPressed, bKeyHeld);
-            break;
-        case KEY_PTT:
-            GENERIC_Key_PTT(bKeyPressed);
             break;
         case KEY_SIDE1:
         case KEY_SIDE2:
@@ -639,7 +600,7 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 
 void FM_Play(void)
 {
-    if (!FM_CheckFrequencyLock(gEeprom.FM_FrequencyPlaying, BK1080_GetFreqLoLimit(gEeprom.FM_Band))) {
+    if (!FM_CheckFrequencyLock(gEeprom.FM_FrequencyPlaying)) {
         if (!gFM_AutoScan) {
             gFmPlayCountdown_10ms = 0;
             gFM_FoundFrequency    = true;
@@ -650,7 +611,7 @@ void FM_Play(void)
             AUDIO_AudioPathOn();
             gEnableSpeaker = true;
 
-            GUI_SelectNextDisplay(DISPLAY_FM);
+            gUpdateDisplay = true;
             return;
         }
 
@@ -659,21 +620,22 @@ void FM_Play(void)
 
         if (gFM_ChannelPosition >= FM_CHANNELS_MAX) {
             FM_PlayAndUpdate();
-            GUI_SelectNextDisplay(DISPLAY_FM);
+            gUpdateDisplay = true;
             return;
         }
     }
 
-    if (gFM_AutoScan && gEeprom.FM_FrequencyPlaying >= BK1080_GetFreqHiLimit(gEeprom.FM_Band))
+    if (gFM_AutoScan && gEeprom.FM_FrequencyPlaying >= BK1080_FREQ_MAX)
         FM_PlayAndUpdate();
     else
         FM_Tune(gEeprom.FM_FrequencyPlaying, gFM_ScanState, false);
 
-    GUI_SelectNextDisplay(DISPLAY_FM);
+    gUpdateDisplay = true;
 }
 
 void FM_Start(void)
 {
+    FM_ClearInput();
     gDualWatchActive          = false;
     gFmRadioMode              = true;
     gFM_ScanState             = FM_SCAN_OFF;
@@ -681,7 +643,7 @@ void FM_Start(void)
 
     (void)FM_ConfigureChannelState();
 
-    BK1080_Init(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+    BK1080_Init(gEeprom.FM_FrequencyPlaying);
     // Disable UHF LNA, enable VHF LNA
     BK4819_PickRXFilterPathBasedOnFrequency(10320000); // 103.2 MHz < 280 MHz
 

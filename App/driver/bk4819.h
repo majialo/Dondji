@@ -115,6 +115,7 @@ void     BK4819_TurnsOffTones_TurnsOnRX(void);
     void     BK4819_SetupAircopy(void);
 #endif
 void     BK4819_ResetFSK(void);
+void     BK4819_StopTonesAndFSK(void);
 void     BK4819_Idle(void);
 #ifdef ENABLE_BYP_RAW_DEMODULATORS
 void     BK4819_EnterBypass(void);

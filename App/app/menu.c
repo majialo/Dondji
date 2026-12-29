@@ -101,116 +101,52 @@ void MENU_Hex4(char *d, uint16_t v)
     d[4] = 0;
 }
 
-/* Shared text-ID editors: Yan ID (A–Z/0–9) and MDC ID (hex 0–9/A–F). */
-static int MENU_TextIdEditLimit(uint8_t menu_id)
-{
-    if (menu_id == MENU_YAN_ID)
-        return YAN_ID_LEN;
-    if (menu_id == MENU_MDC_ID)
-        return MDC_ID_EDIT_LEN;
-    return -1;
-}
-
 static bool MENU_IsTextIdEdit(uint8_t menu_id)
 {
-    return MENU_TextIdEditLimit(menu_id) >= 0;
+    return menu_id == MENU_MDC_ID;
 }
 
-static void MENU_BeginTextIdEdit(uint8_t menu_id)
+static void MENU_BeginTextIdEdit(void)
 {
-    const int len = MENU_TextIdEditLimit(menu_id);
-
-    if (len < 0)
-        return;
-
-    memset(edit, MEM_NAME_EDIT_PAD, (size_t)len);
-    edit[len] = 0;
-
-    if (menu_id == MENU_MDC_ID)
-    {
-        MENU_Hex4(edit, gMDC1200_ID);
-        gMemNameInputMode = MEM_NAME_INPUT_DIGIT;
-    }
-    else
-    {
-        const size_t n = strlen(gEeprom.yan_id);
-        if (n > 0)
-            memcpy(edit, gEeprom.yan_id, n > (size_t)len ? (size_t)len : n);
-        gMemNameInputMode = MEM_NAME_INPUT_UPPER;
-    }
-
+    MENU_Hex4(edit, gMDC1200_ID);
+    gMemNameInputMode = MEM_NAME_INPUT_DIGIT;
     edit_index = 0;
     memcpy(edit_original, edit, sizeof(edit_original));
     gMemNameCandidateCount = 0;
 }
 
-static void MENU_SaveTextIdEdit(uint8_t menu_id)
+static void MENU_SaveTextIdEdit(void)
 {
-    const int len = MENU_TextIdEditLimit(menu_id);
-
-    if (menu_id == MENU_MDC_ID)
+    uint16_t id = 0;
+    for (int i = 0; i < MDC_ID_EDIT_LEN; i++)
     {
-        uint16_t id = 0;
-        int i;
-        for (i = 0; i < len; i++)
+        char c = edit[i];
+        id <<= 4;
+        if (c >= '0' && c <= '9')
+            id |= (uint16_t)(c - '0');
+        else
         {
-            char c = edit[i];
-            id <<= 4;
-            if (c >= '0' && c <= '9')
-                id |= (uint16_t)(c - '0');
-            else
-            {
-                c = (char)(c | 0x20);
-                if (c >= 'a' && c <= 'f')
-                    id |= (uint16_t)(c - 'a' + 10);
-            }
+            c = (char)(c | 0x20);
+            if (c >= 'a' && c <= 'f')
+                id |= (uint16_t)(c - 'a' + 10);
         }
-        gMDC1200_ID = id;
-        MDC1200_SaveID();
     }
-    else if (menu_id == MENU_YAN_ID)
-    {
-        char yan[YAN_ID_LEN + 1];
-        uint8_t j = 0;
-        uint8_t i;
-        memset(yan, 0, sizeof(yan));
-        for (i = 0; i < (uint8_t)len && edit[i]; i++)
-        {
-            char c = edit[i];
-            if (c == MEM_NAME_EDIT_PAD)
-                continue;
-            if (c >= 'a' && c <= 'z')
-                c = (char)(c - 32);
-            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
-            {
-                yan[j++] = c;
-                if (j >= YAN_ID_LEN)
-                    break;
-            }
-        }
-        strncpy(gEeprom.yan_id, yan, YAN_ID_LEN);
-        gEeprom.yan_id[YAN_ID_LEN] = 0;
-        gRequestSaveSettings = 1;
-    }
-
+    gMDC1200_ID = id;
+    MDC1200_SaveID();
     edit_index = -1;
     gIsInSubMenu = false;
 }
 
 static void MENU_BuildMemNameCandidatesFromKey(const KEY_Code_t key);
 
-static bool MENU_KeyDigitsTextIdEdit(KEY_Code_t Key)
+static void MENU_KeyDigitsTextIdEdit(KEY_Code_t Key)
 {
-    const uint8_t menu_id = (uint8_t)UI_MENU_GetCurrentMenuId();
-    const int name_limit = MENU_TextIdEditLimit(menu_id);
-
-    if (name_limit < 0 || edit_index < 0)
-        return false;
+    const int name_limit = MDC_ID_EDIT_LEN;
 
     if (edit_index >= name_limit)
     {
         gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-        return true;
+        return;
     }
 
     if (gMemNameInputMode == MEM_NAME_INPUT_DIGIT)
@@ -229,7 +165,7 @@ static bool MENU_KeyDigitsTextIdEdit(KEY_Code_t Key)
 #endif
         gMemNameCandidateCount = 0;
         gRequestDisplayScreen = DISPLAY_MENU;
-        return true;
+        return;
     }
 
     if (gMemNameInputMode == MEM_NAME_INPUT_LOWER ||
@@ -246,31 +182,25 @@ static bool MENU_KeyDigitsTextIdEdit(KEY_Code_t Key)
                     edit_index = name_limit;
                 gMemNameCandidateCount = 0;
                 gRequestDisplayScreen = DISPLAY_MENU;
-                return true;
+                return;
             }
-            else if (menu_id == MENU_MDC_ID)
-            {
-                /* MDC 合法字符止于 E：候选不存在（如 D/E 下按键 3 选 F）→ 无效 */
-                gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-                return true;
-            }
+            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+            return;
         }
         /* MDC ID 字母模式仅允许 A-E：只有键 2(A/B/C)、键 3(D/E) 弹候选 */
-        if (Key >= KEY_2 && Key <= KEY_9 &&
-            (menu_id != MENU_MDC_ID || Key <= KEY_3))
+        if (Key >= KEY_2 && Key <= KEY_3)
         {
             MENU_BuildMemNameCandidatesFromKey(Key);
-            if (menu_id == MENU_MDC_ID && Key == KEY_3)
+            if (Key == KEY_3)
                 gMemNameCandidateCount = 2u; /* def → D/E，剔除 F */
             gRequestDisplayScreen = DISPLAY_MENU;
-            return true;
+            return;
         }
         gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-        return true;
+        return;
     }
 
     gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-    return true;
 }
 
 #ifdef ENABLE_CHINESE
@@ -615,10 +545,6 @@ bool MENU_IsMenuIdExcludedFromBrowse(uint8_t menu_id)
 {
     if (menu_id == MENU_350EN)
         return true;
-    if (menu_id == MENU_BOOT_HINT && gEeprom.POWER_ON_DISPLAY_MODE != POWER_ON_DISPLAY_MODE_DEFAULT)
-        return true;
-    if (menu_id == MENU_YAN_ID_RX && gEeprom.ROGER != ROGER_MODE_YAN_ID)
-        return true;
     return menu_id == MENU_UPCODE ||
            menu_id == MENU_DWCODE ||
            menu_id == MENU_PTT_ID ||
@@ -681,8 +607,6 @@ static bool MENU_IsMenuInIconGroup(uint8_t menu_number_1based, uint8_t menu_id, 
     if (menu_id == MENU_SQL ||
         menu_id == MENU_ROGER ||
         menu_id == MENU_MDC_ID ||
-        menu_id == MENU_YAN_ID ||
-        menu_id == MENU_YAN_ID_RX ||
         menu_id == MENU_MDC_ID_RX ||
         menu_id == MENU_STE ||
         menu_id == MENU_RP_STE ||
@@ -703,9 +627,6 @@ static bool MENU_IsMenuInIconGroup(uint8_t menu_number_1based, uint8_t menu_id, 
         menu_id == MENU_LANGUAGE ||
 #endif
         menu_id == MENU_TDR ||
-        menu_id == MENU_PONMSG ||
-        menu_id == MENU_BOOT_HINT ||
-        menu_id == MENU_BREATH ||
         menu_id == MENU_ABR ||
         menu_id == MENU_ABR_MIN ||
         menu_id == MENU_ABR_MAX ||
@@ -772,8 +693,6 @@ static uint8_t MENU_GetIconOrderPriority(uint8_t icon_index, uint8_t menu_id)
         if (menu_id == MENU_SQL) return 0u;
         if (menu_id == MENU_ROGER) return 1u;
         if (menu_id == MENU_MDC_ID) return 2u;
-        if (menu_id == MENU_YAN_ID) return 3u;
-        if (menu_id == MENU_YAN_ID_RX) return 4u;
         if (menu_id == MENU_MDC_ID_RX) return 5u;
         if (menu_id == MENU_STE) return 6u;
         if (menu_id == MENU_RP_STE) return 7u;
@@ -793,8 +712,6 @@ static uint8_t MENU_GetIconOrderPriority(uint8_t icon_index, uint8_t menu_id)
         if (menu_id == MENU_LANGUAGE) return 0u;
 #endif
         if (menu_id == MENU_TDR) return 1u;
-        if (menu_id == MENU_PONMSG) return 2u;
-        if (menu_id == MENU_BOOT_HINT) return 3u;
         if (menu_id == MENU_ABR) return 4u;
         if (menu_id == MENU_ABR_MIN) return 5u;
         if (menu_id == MENU_ABR_MAX) return 6u;
@@ -1089,29 +1006,11 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             *pMax = ARRAY_SIZE(gSubMenu_ROGER) - 1;
             break;
 
-        case MENU_YAN_ID:
-            *pMax = 0;
-            break;
-
-        case MENU_YAN_ID_RX:
-            *pMax = ARRAY_SIZE(gSubMenu_OFF_ON) - 1;
-            break;
-
         case MENU_MDC_ID_RX:
             *pMax = ARRAY_SIZE(gSubMenu_OFF_ON) - 1;
             break;
 
-        case MENU_PONMSG:
-            //*pMin = 0;
-            *pMax = ARRAY_SIZE(gSubMenu_PONMSG) - 1;
-            break;
-
-        case MENU_BOOT_HINT:
-            *pMax = ARRAY_SIZE(gSubMenu_BOOT_HINT) - 1;
-            break;
-
         case MENU_BOOT_SOUND:
-        case MENU_BREATH:
             *pMax = ARRAY_SIZE(gSubMenu_OFF_ON) - 1;
             break;
 
@@ -1199,7 +1098,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             break;
         case MENU_AM:
             //*pMin = 0;
-            *pMax = ARRAY_SIZE(gModulationStr) - 1;
+            *pMax = MODULATION_UKNOWN;
             break;
 
 #ifndef ENABLE_FEAT_F4HWN
@@ -1765,37 +1664,14 @@ void MENU_AcceptSetting(void)
             }
             return;
 #endif
-        case MENU_PONMSG:
-            gEeprom.POWER_ON_DISPLAY_MODE = gSubMenuSelection;
-            break;
-
-        case MENU_BOOT_HINT:
-            gSetting_boot_hint = (uint8_t)gSubMenuSelection;
-            break;
-
         case MENU_BOOT_SOUND:
             gSetting_boot_sound = (uint8_t)gSubMenuSelection;
             break;
 
-        case MENU_BREATH:
-            gSetting_breath_led = (uint8_t)gSubMenuSelection;
-            break;
-
         case MENU_ROGER:
-            gEeprom.ROGER = gSubMenuSelection;
+            gEeprom.ROGER = gSubMenuSelection + (gSubMenuSelection >= ROGER_MODE_RESERVED_YAN_ID);
             gFlagReconfigureVfos = true;
             MENU_RefreshIconFilterAfterRxModeChange();
-            break;
-
-        case MENU_YAN_ID:
-            if (edit_index >= 0)
-                MENU_SaveTextIdEdit(MENU_YAN_ID);
-            break;
-
-        case MENU_YAN_ID_RX:
-            gEeprom.yan_id_rx = gSubMenuSelection != 0;
-            gRequestSaveSettings = 1;
-            gFlagReconfigureVfos = true;
             break;
 
         case MENU_MDC_ID_RX:
@@ -1805,7 +1681,7 @@ void MENU_AcceptSetting(void)
             break;
 
         case MENU_AM:
-            gTxVfo->Modulation     = gSubMenuSelection;
+            RADIO_SetModulationChoice(gTxVfo, gSubMenuSelection);
             gRequestSaveChannel = 1;
             return;
 
@@ -1909,7 +1785,7 @@ void MENU_AcceptSetting(void)
 
         case MENU_MDC_ID:
             if (edit_index >= 0)
-                MENU_SaveTextIdEdit(MENU_MDC_ID);
+                MENU_SaveTextIdEdit();
             else {
                 gMDC1200_ID = (uint16_t)gSubMenuSelection;
                 MDC1200_SaveID();
@@ -2363,28 +2239,12 @@ void MENU_ShowCurrentSetting(void)
             gSubMenuSelection = gSetting_live_DTMF_decoder;
             break;
 
-        case MENU_PONMSG:
-            gSubMenuSelection = gEeprom.POWER_ON_DISPLAY_MODE;
-            break;
-
-        case MENU_BOOT_HINT:
-            gSubMenuSelection = gSetting_boot_hint;
-            return;
-
         case MENU_BOOT_SOUND:
             gSubMenuSelection = gSetting_boot_sound;
             return;
 
-        case MENU_BREATH:
-            gSubMenuSelection = gSetting_breath_led;
-            return;
-
         case MENU_ROGER:
-            gSubMenuSelection = gEeprom.ROGER;
-            break;
-
-        case MENU_YAN_ID_RX:
-            gSubMenuSelection = gEeprom.yan_id_rx ? 1 : 0;
+            gSubMenuSelection = gEeprom.ROGER - (gEeprom.ROGER >= ROGER_MODE_CUSTOM1);
             break;
 
         case MENU_MDC_ID_RX:
@@ -2392,7 +2252,7 @@ void MENU_ShowCurrentSetting(void)
             break;
 
         case MENU_AM:
-            gSubMenuSelection = gTxVfo->Modulation;
+            gSubMenuSelection = gTxVfo->ModulationAuto ? MODULATION_UKNOWN : gTxVfo->Modulation;
             break;
 
 #ifndef ENABLE_FEAT_F4HWN
@@ -2596,7 +2456,7 @@ static void MENU_Key_0_to_9(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 
     if (MENU_IsTextIdEdit((uint8_t)UI_MENU_GetCurrentMenuId()) && edit_index >= 0)
     {
-        (void)MENU_KeyDigitsTextIdEdit(Key);
+        MENU_KeyDigitsTextIdEdit(Key);
         return;
     }
 
@@ -3052,10 +2912,10 @@ static void MENU_Key_EXIT(bool bKeyPressed, bool bKeyHeld)
                 return;
             }
 
-            /* MDC ID / Yan ID：EXIT 先删本位，再按左移；参考命名信道 */
+            /* MDC ID：EXIT 先删本位，再按左移；参考命名信道 */
             {
                 const uint8_t mid = (uint8_t)UI_MENU_GetCurrentMenuId();
-                if ((mid == MENU_MDC_ID || mid == MENU_YAN_ID) && edit_index >= 0)
+                if (mid == MENU_MDC_ID && edit_index >= 0)
                 {
                     if (edit[edit_index] > MEM_NAME_EDIT_PAD)
                         edit[edit_index] = MEM_NAME_EDIT_PAD;
@@ -3233,7 +3093,7 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
             gMemNameCandidateCount = 0;
         }
 
-        /* Yan ID / MDC ID: enter text edit immediately */
+        /* MDC ID: enter text edit immediately */
         if (!MENU_IsTextIdEdit((uint8_t)m))
             return;
     }
@@ -3279,7 +3139,7 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
         const uint8_t mid = (uint8_t)UI_MENU_GetCurrentMenuId();
         if (MENU_IsTextIdEdit(mid) && edit_index < 0)
         {
-            MENU_BeginTextIdEdit(mid);
+            MENU_BeginTextIdEdit();
             return;
         }
     }
@@ -3343,14 +3203,14 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
 
     {
         const uint8_t mid = (uint8_t)UI_MENU_GetCurrentMenuId();
-        const int lim = MENU_TextIdEditLimit(mid);
-        if (lim >= 0 && edit_index >= 0)
+        const int lim = MDC_ID_EDIT_LEN;
+        if (MENU_IsTextIdEdit(mid) && edit_index >= 0)
         {
             if (edit_index < lim)
             {
                 edit_index++;
                 if (edit_index >= lim)
-                    MENU_SaveTextIdEdit(mid);
+                    MENU_SaveTextIdEdit();
                 else
                 {
                     gRequestDisplayScreen = DISPLAY_MENU;
@@ -3358,7 +3218,7 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
                 }
             }
             else
-                MENU_SaveTextIdEdit(mid);
+                MENU_SaveTextIdEdit();
         }
     }
 
@@ -3759,14 +3619,13 @@ void MENU_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             MENU_Key_STAR(bKeyPressed, bKeyHeld);
             break;
         case KEY_F:
-            if ((UI_MENU_GetCurrentMenuId() == MENU_MDC_ID ||
-                 UI_MENU_GetCurrentMenuId() == MENU_YAN_ID) && edit_index >= 0)
+            if (UI_MENU_GetCurrentMenuId() == MENU_MDC_ID && edit_index >= 0)
             {
                 if (!bKeyHeld && bKeyPressed)
                 {
                     gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
                     gMemNameCandidateCount = 0;
-                    /* MDC ID / Yan ID: A ↔ 1 only */
+                    /* MDC ID: A ↔ 1 only */
                     gMemNameInputMode = (gMemNameInputMode == MEM_NAME_INPUT_DIGIT)
                         ? MEM_NAME_INPUT_UPPER
                         : MEM_NAME_INPUT_DIGIT;

@@ -301,16 +301,14 @@ This setting is stored in configuration (SPI `0x00A148`) and is included in conf
 
 ## 1.7 MDC ID and TX Tail Tone
 
-Current firmware supports both **MDC1200** and **Yan ID** (coexist, no conflict).
-
-1. **MENU** → **Other** → **TX Tail (Roger)**: **Off / ROGER / MDC / Yan ID / Custom1 / Custom2 / Custom3** (same labels in EN/CN UI).
+1. **MENU** → **Other** → **TX Tail (Roger)**: **Off / ROGER / MDC / Custom1 / Custom2 / Custom3** (same labels in EN/CN UI).
    - **Custom1**: four-tone chirp (1975→2100→3140→2800 Hz, 10ms gaps)
    - **Custom2**: three 430 Hz beeps (350 ms on / 350 ms off)
    - **Custom3**: three-tone drop (1650→1100→750 Hz)
-2. With **MDC** selected, edit the 4-digit hex unit ID in the **MDC ID** menu (defaults to not-sent when 0000); with **Yan ID** selected, edit a 6-character callsign (uppercase letters / digits) in the **Yan ID** menu.
-3. Receive alerts require enabling **MDC Rx** / **Yan Rx** in the menu: when the other station sends MDC / Yan ID, the main screen can show an ID receive alert (MDC shows the callsign if matched in the address book, otherwise the hex ID; Yan ID shows the remote callsign directly).
+2. Select **MDC** to send the four-digit hexadecimal unit ID set in **MDC ID**. ID `0000` skips transmission.
+3. Enable **MDC Rx** to show the matched callsign or hexadecimal unit ID on the main screen.
 
-In config backup, MDC ID is at SPI `0x00A172` (2 bytes) and Yan ID at SPI `0x00A088` (8 bytes); see Chapter 2 address table.
+The backup stores the MDC ID at SPI `0x00A172` (2 bytes) and the receive toggle at `0x00A08E`. The legacy Yan ID tail tone loads as Off. The three custom tail tones retain their stored codes.
 
 ---
 
@@ -563,7 +561,7 @@ Config backup starts at `0x00A000`, 512 B total. Fields match 2.5; full list:
 | `0x00A0B8` | 8 B | Voice, dBm correction start |
 | `0x00A0B9` | 7 B | dBm correction table |
 | `0x00A0C0` | 8 B | Alarm, Roger, tail time, TX VFO, battery type |
-| `0x00A088` | 8 B | **Yan ID** (6-char callsign) + MDC Rx toggle + Yan Rx toggle |
+| `0x00A088` | 8 B | MDC receive toggle at byte 7 (`0x00A08E`). The remaining bytes are reserved for old configs |
 | `0x00A0C8` | 16 B | Logo custom text line 1 |
 | `0x00A0D0` | 8 B | DTMF related |
 | `0x00A0D8` | 16 B | DTMF timing + Logo text line 2 |
@@ -641,11 +639,7 @@ Legacy Chinese channel names: `0x020000`–`0x023FFF` (non-overlapping with font
 
 ## 2.7 Boot Screen and Custom Image
 
-1. Menu **Display → Boot Screen**.  
-2. Options:  
-   - **Off**: No boot animation  
-   - **Default**: Gorilla / voltage / sound, etc.; **boot prompt / boot sound options apply only in Default**  
-   - **Custom**: Shows image uploaded on the website  
+Upload a 128×64 monochrome image with the web tool. Recent Fusion firmware displays a valid image at startup and goes directly to the main screen if the image is missing or invalid. Include any startup text in the image. On older firmware, select **Custom** under **Display → Boot Screen**.
 
 ## 2.8 Flashing FAQ
 
@@ -713,14 +707,14 @@ Legacy Chinese channel names: `0x020000`–`0x023FFF` (non-overlapping with font
     Answer: TX/RX current swings move the voltage meter, like an old e-bike sagging when you twist the throttle. Normal. Some other firmwares freeze the battery display during TX so it looks “steadier.”
 
 14. **What bands work with full unlock? Hardware limits?**  
-    Answer: Limited by **BK4819**: Band1 ~18–630 MHz, Band2 ~84–1300 MHz; **630–840 MHz is a hardware dead zone** — firmware cannot bypass it.
+    The **BK4829** datasheet (DS-BK4829-E01 V1.0) specifies 18–580 MHz and 760–1160 MHz. Fusion permits reception from 18 MHz up to 630 MHz (exclusive) and from 760–1300 MHz. Reception outside the datasheet range is experimental.
 
     **Full unlock (F_LOCK_NONE) approximate ranges:**
 
     | Mode | Receive (RX) | Transmit (TX) |
     |------|-----------|-----------|
     | Standard | 50 MHz ~ 600 MHz | 50 MHz ~ 600 MHz |
-    | Wide RX mode | 18 MHz ~ 1300 MHz (dead zone excluded) | 18 MHz ~ 600 MHz + 470 MHz ~ 1300 MHz |
+    | Wide RX mode | 18 MHz up to 630 MHz (exclusive), plus 760–1300 MHz (Fusion) or 840–1300 MHz (other builds) | Existing TX limits apply. The added 760–840 MHz window is RX only, excluding 840 MHz. |
 
     **Menu “Lock Band” common options (current firmware, including compile-time items):**
 

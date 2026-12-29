@@ -122,10 +122,10 @@ enum
     MENU_D_LIST,
 #endif
     MENU_D_LIVE_DEC,
-    MENU_PONMSG,
-    MENU_BOOT_HINT,
+    MENU_RESERVED_BOOT_DISPLAY,
+    MENU_RESERVED_BOOT_HINT,
     MENU_BOOT_SOUND,
-    MENU_BREATH,
+    MENU_RESERVED_AIRPLANE_LIGHT,
     MENU_ROGER,
     MENU_VOL,
     MENU_BAT_TXT,
@@ -196,8 +196,8 @@ enum
     MENU_MLONG,
     MENU_BATTYP,
     MENU_MDC_ID,
-    MENU_YAN_ID,
-    MENU_YAN_ID_RX,
+    MENU_RESERVED_YAN_ID,
+    MENU_RESERVED_YAN_ID_RX,
     MENU_MDC_ID_RX,
     MENU_LANGUAGE
 };
@@ -243,14 +243,12 @@ extern const char        gSubMenu_D_RSP[4][11];
 #endif
 
 extern const char* const gSubMenu_PTT_ID[5];
-extern const char        gSubMenu_PONMSG[3][8];
-extern const char        gSubMenu_ROGER[7][8];
+extern const char        gSubMenu_ROGER[6][8];
 extern const char        gSubMenu_RESET[3][4];
 extern const char* const gSubMenu_F_LOCK[F_LOCK_LEN];
 extern const char        gSubMenu_RX_TX[4][6];
 extern const char        gSubMenu_BAT_TXT[3][8];
 extern const char        gSubMenu_LANGUAGE[2][8];
-extern const char        gSubMenu_BOOT_HINT[3][14];
 extern const char        gSubMenu_BATTYP[5][12];
 #ifdef ENABLE_SPECTRUM
 extern const char        gSubMenu_SPECTRUM_MODE[2][8];

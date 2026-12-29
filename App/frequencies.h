@@ -17,6 +17,7 @@
 #ifndef FREQUENCIES_H
 #define FREQUENCIES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define _1GHz_in_KHz 100000000
@@ -84,6 +85,10 @@ extern const uint16_t gStepFrequencyTable[];
 FREQUENCY_Band_t FREQUENCY_GetBand(uint32_t Frequency);
 uint8_t          FREQUENCY_CalculateOutputPower(uint8_t TxpLow, uint8_t TxpMid, uint8_t TxpHigh, int32_t LowerLimit, int32_t Middle, int32_t UpperLimit, int32_t Frequency);
 uint32_t         FREQUENCY_RoundToStep(uint32_t freq, uint16_t step);
+#ifdef ENABLE_BK4829_RX_760
+uint32_t         FREQUENCY_RoundRxToStep(uint32_t frequency, uint16_t step);
+bool             FREQUENCY_IsRxOnlyExtension(uint32_t frequency);
+#endif
 
 STEP_Setting_t   FREQUENCY_GetStepIdxFromSortedIdx(uint8_t sortedIdx);
 uint32_t         FREQUENCY_GetSortedIdxFromStepIdx(uint8_t step);

@@ -28,13 +28,6 @@
 #include "radio.h"
 #include <driver/backlight.h>
 
-enum POWER_OnDisplayMode_t {
-    POWER_ON_DISPLAY_MODE_NONE = 0,
-    POWER_ON_DISPLAY_MODE_DEFAULT,
-    POWER_ON_DISPLAY_MODE_LOGO,
-};
-typedef enum POWER_OnDisplayMode_t POWER_OnDisplayMode_t;
-
 enum TxLockModes_t {
     F_LOCK_DEF, //all default frequencies + configurable
     F_LOCK_FCC,
@@ -152,15 +145,12 @@ enum ROGER_Mode_t {
     ROGER_MODE_OFF = 0,
     ROGER_MODE_ROGER,
     ROGER_MODE_MDC,
-    ROGER_MODE_YAN_ID,
+    ROGER_MODE_RESERVED_YAN_ID,  // Legacy stored value. Falls back to OFF.
     ROGER_MODE_CUSTOM1,
     ROGER_MODE_CUSTOM2,
     ROGER_MODE_CUSTOM3
 };
 typedef enum ROGER_Mode_t ROGER_Mode_t;
-
-#define YAN_ID_LEN  6
-#define YAN_ID_NAME "Yan ID"
 
 enum CHANNEL_DisplayMode_t {
     MDF_FREQUENCY = 0,
@@ -199,8 +189,6 @@ typedef struct {
     uint8_t           FM_SelectedChannel;
     bool              FM_IsMrMode;
     uint16_t          FM_FrequencyPlaying;
-    uint8_t           FM_Band  : 2;
-    //uint8_t         FM_Space : 2;
 #endif
 
     uint8_t               SQUELCH_LEVEL;
@@ -246,10 +234,7 @@ typedef struct {
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
     ALARM_Mode_t      ALARM_MODE;
 #endif
-    POWER_OnDisplayMode_t POWER_ON_DISPLAY_MODE;
     ROGER_Mode_t          ROGER;
-    char                  yan_id[YAN_ID_LEN + 1];
-    bool                  yan_id_rx;
     bool                  mdc_id_rx;
     uint8_t               REPEATER_TAIL_TONE_ELIMINATION;
     uint8_t               KEY_1_SHORT_PRESS_ACTION;
