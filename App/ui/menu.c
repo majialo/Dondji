@@ -1373,13 +1373,11 @@ static void about_line(const char *text, uint8_t row)
     UI_PrintStringSmallNormal(text, 0, LCD_WIDTH - 1, row);
 }
 
-// Retain all six original pages and the existing submenu key dispatch.
 static __attribute__((noinline)) void UI_MENU_DrawAbout(void)
 {
     char value[32];
     UI_DisplayClear();
-    const unsigned page = (unsigned)gSubMenuSelection;
-    if (page == 0) {
+    if (gSubMenuSelection == 0) {
         UI_PrintString("Dondji " EDITION_STRING, 0, LCD_WIDTH - 1, 0, 8);
         about_line("Peter Edition", 2);
         about_line(VERSION_STRING_2, 3);
@@ -1389,50 +1387,30 @@ static __attribute__((noinline)) void UI_MENU_DrawAbout(void)
         return;
     }
 
-    const char *label = page == 1 ? SUBV("BUILD", "打包时间") :
-                        page == 2 ? SUBV("MEMORY", "存储占比") :
-                        page == 3 ? SUBV("FONT", "字库") :
-                        page == 4 ? SUBV("WEB", "网站") : SUBV("BATTERY", "电池");
+    snprintf(value, sizeof(value), "Built %.11s", BuildDate);
+    about_line(value, 0);
+    memset(gFrameBuffer[1] + 5, 0x08, 118);
+
+    uint16_t flash, ram;
+    UI_MENU_GetMemPercents(&flash, &ram);
+    sprintf(value, "FLASH  %u.%u%%", flash / 10u, flash % 10u);
+    about_line(value, 2);
+    sprintf(value, "RAM    %u.%u%%", ram / 10u, ram % 10u);
+    about_line(value, 3);
+    sprintf(value, "%u.%02uV  %u%%", gBatteryVoltageAverage / 100u,
+            gBatteryVoltageAverage % 100u, BATTERY_VoltsToPercent(gBatteryVoltageAverage));
+    about_line(value, 4);
+    memset(gFrameBuffer[5] + 5, 0x08, 118);
 #ifdef ENABLE_CHINESE
-    UI_PrintStringSmallAtPixel(label, 0, LCD_WIDTH - 1, 10, 21, 0);
+    uint8_t version;
+    uint16_t probe[2];
+    PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE + CN_FONT_VERSION_OFFSET, &version, sizeof(version));
+    PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE, probe, sizeof(probe));
+    const bool ok = version == CN_FONT_VERSION && probe[0] == 0x1100 && probe[1] == 0x2100;
+    about_line(ok ? "CN Font OK" : "CN Font Error", 6);
 #else
-    about_line(label, 1);
+    about_line(gSubMenu_BATTYP[gEeprom.BATTERY_TYPE], 6);
 #endif
-    memset(gFrameBuffer[2] + 5, 0x01, 118);
-    if (page == 1) {
-        snprintf(value, sizeof(value), "Built %.11s", BuildDate);
-        about_line(value, 3);
-        about_line(BuildCommit, 5);
-    } else if (page == 2) {
-        uint16_t flash, ram;
-        UI_MENU_GetMemPercents(&flash, &ram);
-        sprintf(value, "FLASH %u.%u%%", flash / 10u, flash % 10u);
-        about_line(value, 3);
-        sprintf(value, "SRAM  %u.%u%%", ram / 10u, ram % 10u);
-        about_line(value, 5);
-#ifdef ENABLE_CHINESE
-    } else if (page == 3) {
-        uint8_t version;
-        uint16_t probe[2];
-        PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE + CN_FONT_VERSION_OFFSET, &version, sizeof(version));
-        PY25Q16_ReadBuffer(CN_FONT_FLASH_BASE, probe, sizeof(probe));
-        const bool ok = version == CN_FONT_VERSION && probe[0] == 0x1100 && probe[1] == 0x2100;
-        const unsigned kb10 = (CN_FONT_VERSION_OFFSET + 1u) * 10u / 1024u;
-        sprintf(value, "%u.%uKB", kb10 / 10, kb10 % 10);
-        about_line(value, 3);
-        sprintf(value, "%u glyphs", CN_FONT_CHAR_COUNT);
-        about_line(value, 4);
-        about_line(ok ? "SPI OK" : "SPI Error", 6);
-#endif
-    } else if (page == 4) {
-        about_line("https://ethanyan6", 3);
-        about_line(".github.io/BD1AHN/", 4);
-    } else {
-        sprintf(value, "%u.%02uV %u%%", gBatteryVoltageAverage / 100u,
-                gBatteryVoltageAverage % 100u, BATTERY_VoltsToPercent(gBatteryVoltageAverage));
-        about_line(value, 3);
-        about_line(gSubMenu_BATTYP[gEeprom.BATTERY_TYPE], 5);
-    }
 }
 #endif
 
