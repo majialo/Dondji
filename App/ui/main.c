@@ -1989,7 +1989,12 @@ static void UI_DisplayMainMdcIdPopup(void)
     const int16_t box_w = 90;
     const int16_t box_h = 20;
     const int16_t x1 = (LCD_WIDTH - box_w) / 2;
-    const int16_t y1 = ((FRAME_LINES * 8) - box_h) / 2;
+    int16_t y1 = ((FRAME_LINES * 8) - box_h) / 2;
+#ifdef ENABLE_FEAT_F4HWN
+    if (!UI_IsDualVfoMainScreen())
+        y1 -= 8;
+#endif
+    const uint8_t text_row = (y1 + 2) / 8;
     const int16_t x2 = x1 + box_w - 1;
     const int16_t y2 = y1 + box_h - 1;
     const uint8_t gap = 4;
@@ -2026,8 +2031,8 @@ static void UI_DisplayMainMdcIdPopup(void)
     icon_x = (uint8_t)(x1 + ((uint8_t)box_w - content_w) / 2u);
     text_x = (uint8_t)(icon_x + BITMAP_CALL_PHONE_WIDTH + gap);
 
-    for (y = y1; y <= y2; y++) {
-        for (x = x1; x <= x2; x++)
+    for (y = y1 - 1; y <= y2 + 2; y++) {
+        for (x = x1 - 1; x <= x2 + 2; x++)
             UI_DrawPixelBuffer(gFrameBuffer, (uint8_t)x, (uint8_t)y, false);
     }
 
@@ -2045,16 +2050,16 @@ static void UI_DisplayMainMdcIdPopup(void)
     }
 
 #ifdef ENABLE_SMALL_BOLD
-    UI_PrintStringSmallBold(id_text, text_x, 0, 3);
+    UI_PrintStringSmallBold(id_text, text_x, 0, text_row);
 #else
-    UI_PrintStringSmallNormal(id_text, text_x, 0, 3);
+    UI_PrintStringSmallNormal(id_text, text_x, 0, text_row);
 #endif
-    /* 8px glyphs on line 3 (y=24) sit at icon top; ↓4px centers them in the 16px icon. */
+    /* 8px glyphs sit at icon top; ↓4px centers them in the 16px icon. */
     for (x = text_x; x < (int16_t)(text_x + text_w) && x < LCD_WIDTH; x++) {
-        uint16_t v = (uint16_t)gFrameBuffer[3][x] | ((uint16_t)gFrameBuffer[4][x] << 8);
+        uint16_t v = (uint16_t)gFrameBuffer[text_row][x] | ((uint16_t)gFrameBuffer[text_row + 1][x] << 8);
         v <<= 4;
-        gFrameBuffer[3][x] = (uint8_t)v;
-        gFrameBuffer[4][x] = (uint8_t)(v >> 8);
+        gFrameBuffer[text_row][x] = (uint8_t)v;
+        gFrameBuffer[text_row + 1][x] = (uint8_t)(v >> 8);
     }
     UI_DrawRectangleBuffer(gFrameBuffer, x1, y1, x2, y2, true);
     UI_DrawLineBuffer(gFrameBuffer, x2 + 1, y1 + 1, x2 + 1, y2 + 1, true);
@@ -2609,6 +2614,18 @@ void UI_DisplayMain(void)
             /* 频率模式且未接收：右上角不显示 */
         }
 
+        const bool mr = !broadcast && IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo]);
+        char chName[24];
+        bool wide_name = false;
+        if (mr) {
+            SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
+#ifdef ENABLE_CHINESE
+            /* Leave room below the RSSI/channel number for wide names. */
+            if (UI_SmallStringPixelWidth(chName) > 78u)
+                wide_name = true;
+#endif
+        }
+
         // 先画频率（DualVfoU8g2_DrawMainFreqStrip 会清除较大区域），
         // 再画信道名覆盖被误清的部分。
         {
@@ -2621,15 +2638,15 @@ void UI_DisplayMain(void)
                     input = INPUTBOX_GetAscii();
             }
 #endif
-            DualVfoU8g2_DrawMainFreqStrip(f, contentX, 30, broadcast, input);
+            DualVfoU8g2_DrawMainFreqStrip(f, contentX, wide_name ? 31 : 30, broadcast, input);
         }
 
         if (!broadcast) {
-            if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo])) {
-                char chName[24];
-                SETTINGS_FetchChannelName(chName, gEeprom.ScreenChannel[vfo]);
+            if (mr) {
 #ifdef ENABLE_CHINESE
-                if (SETTINGS_ChannelNameHasCjkUtf8(chName))
+                if (wide_name)
+                    UI_PrintStringSmallAtPixel(chName, contentX, contentX, 17, 28, 0);
+                else if (SETTINGS_ChannelNameHasCjkUtf8(chName))
                     UI_PrintStringSmallAtPixel(chName, contentX, contentX, 1 * 8 + 4, 1 * 8 + 15 + 4, 0);
                 else if (chName[0])
 #else
@@ -2663,7 +2680,7 @@ void UI_DisplayMain(void)
             if (status) {
 #ifdef ENABLE_CHINESE
                 if (chinese)
-                    UI_PrintStringSmallAtPixel(status, contentX, 0, 44, 55, 0);
+                    UI_PrintStringSmallAtPixel(status, contentX, 0, 43, 54, 0);
                 else
 #endif
                     UI_PrintStringSmallNormal(status, contentX, 0, 4);
@@ -2749,11 +2766,9 @@ void UI_DisplayMain(void)
         const char *modulation = pVfo->ModulationAuto ? "AUTO" : gModulationStr[pVfo->Modulation];
         UI_PrintStringSmallNormalNegative(broadcast ? "WFM" : modulation, btnRX0, btnRX1, btnLY);
 
-        // 键盘锁定时，在主页内容之上显示解锁提示框
-        // main only 和双守使用相同的偏移，确保显示位置完全一致
-        if (keyboardLocked) {
-            UI_DisplayUnlockKeyboard(-10);  // 统一使用 -10
-        }
+        /* Single VFO has a separate 8px status page. */
+        if (keyboardLocked)
+            UI_DisplayUnlockKeyboard(-12);
 
         if (!broadcast)
             UI_DisplayMainMdcIdPopup();
@@ -2767,12 +2782,9 @@ void UI_DisplayMain(void)
     {
         UI_DisplayMain_DualVfoTwoPanel();
         
-        // 键盘锁定时，在主页内容之上显示解锁提示框
-        // 与 main only 使用相同的偏移，确保显示位置完全一致
-        if (keyboardLocked) {
-            UI_DisplayUnlockKeyboard(-10);  // 与 main only 统一使用 -10
-        }
-        
+        if (keyboardLocked)
+            UI_DisplayUnlockKeyboard(-4);
+
         goto display_main_after_vfo_loop;
     }
 #endif

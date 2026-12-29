@@ -136,7 +136,7 @@ void UI_DisplayMainOnlyStatusBar(void)
 
 #ifdef ENABLE_FMRADIO
     if (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive()) {
-        GUI_DisplaySmallest(gWasFKeyPressed ? "WFM F" : "WFM", x, 1, true, true);
+        GUI_DisplaySmallest(gWasFKeyPressed ? "WFM F" : "WFM", x, 2, true, true);
     } else
 #endif
     {
@@ -166,7 +166,7 @@ void UI_DisplayMainOnlyStatusBar(void)
         x += 1;
 
         const char *power = gOutputPowerLabels[SETTINGS_OutputPowerIndex(pVfo->OUTPUT_POWER)];
-        GUI_DisplaySmallest(power, x, 1, true, true);
+        GUI_DisplaySmallest(power, x, 2, true, true);
         x += strlen(power) * 4u + 2u;
 
         {

@@ -54,7 +54,7 @@ void UI_DisplayScanner(void)
         } else {
             pPrintStr = "\xe9\xa2\x91\xe7\x8e\x87:**.*****";
         }
-        UI_PrintStringSmallAtPixel(pPrintStr, 2u, 2u, 9u, 21u, 0u);
+        UI_PrintStringSmallAtPixel(pPrintStr, 2u, 2u, 10u, 22u, 0u);
 
         if (gScanCssState < SCAN_CSS_STATE_FOUND || !gScanUseCssResult) {
             pPrintStr = "\xe4\xba\x9a\xe9\x9f\xb3:******";
