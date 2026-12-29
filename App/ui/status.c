@@ -119,6 +119,13 @@ bool UI_IsDualVfoMainScreen(void)
 void UI_DisplayMainOnlyStatusBar(void)
 {
 #ifdef ENABLE_FEAT_F4HWN
+    if (gScreenToDisplay == DISPLAY_MENU && !gMenuMainPageActive &&
+        UI_MENU_GetCurrentMenuId() == MENU_VOL) {
+        char title[] = "ABOUT   1/6";
+        title[8] += (uint8_t)gSubMenuSelection;
+        UI_DrawPanelTitle(title);
+        return;
+    }
     char str[8] = "";
     uint8_t *line = gStatusLine;
     unsigned int x = 0;
