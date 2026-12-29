@@ -4,6 +4,7 @@
 #include "doppler_app.h"
 #include "app/same/same.h"
 #include "ui/status.h"
+#include "ui/dualvfo_u8g2_freq.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -85,7 +86,7 @@ static void weather_tune(void)
     g.dirty = true;
 }
 
-static void weather_draw(void)
+static __attribute__((noinline)) void weather_draw(void)
 {
     static const char *const states[] = {
         "正在监听", "检测到同步", "正在接收", "解析失败", "接收成功"
@@ -96,25 +97,33 @@ static void weather_draw(void)
     char *p = h->text;
     char *tail = p + 13 + 7 * h->areas;
     UI_DisplayClear();
-    UI_SpectrumDrawStatusLineDbRangeAndBattery("NOAA");
-    ST7565_BlitStatusLine();
-    snprintf(b, sizeof(b), "CH%u 162.%u MHz", w->channel+1, 400+w->channel*25);
-    draw(b, 0, 8, 8);
-    draw(states[w->state], 0, 20, 12);
-    if (!h->areas) return;
-    draw(w->data.confirmed ? "OK" : "?", 100, 20, 10);
+    UI_DrawPanelTitle("NOAA SAME");
+    snprintf(b, sizeof(b), "CH%u", w->channel + 1);
+    draw(b, 3, 15, 9);
+    DualVfoU8g2_DrawMainFreqStrip(16240000u + w->channel * 2500u, 30, 18, false, NULL);
+    draw("MHz", 103, 15, 9);
+    for (unsigned x = 3; x < 125; x++) gFrameBuffer[2][x] |= 0x40;
+    if (!h->areas) {
+        draw(states[w->state], 4, 35, 12);
+        draw("< > CH      EXIT", 4, 54, 9);
+        return;
+    }
+    draw(w->data.confirmed ? "OK" : "?", 110, 33, 9);
     if (w->page) {
         snprintf(b, sizeof(b), "%.3s %.8s", p+5, tail+13);
-        draw(b, 0, 32, 8);
+        draw(b, 4, 33, 8);
         snprintf(b, sizeof(b), "UTC %.3s %.2s:%.2s", tail+5, tail+8, tail+10);
-        draw(b, 0, 42, 8);
+        draw(b, 4, 44, 8);
         snprintf(b, sizeof(b), "%u/%u %.6s", w->page, h->areas, p+6+7*w->page);
     } else {
-        snprintf(b, sizeof(b), "%.3s %s", p+9, same_event(p+9));
-        draw(b, 0, 34, 12);
+        draw(states[w->state], 4, 32, 12);
+        draw(same_event(p+9), 4, 44, 12);
+        snprintf(b, sizeof(b), "%.3s", p+9);
+        draw(b, 103, 45, 9);
         snprintf(b, sizeof(b), "%.6s +%.2s:%.2s", p+13, tail, tail+2);
     }
-    draw(b, 0, 54, 9);
+    draw(b, 4, 56, 8);
+    draw("MENU", 99, 56, 8);
 }
 
 static void retune(void)

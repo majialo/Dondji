@@ -289,6 +289,17 @@ void UI_SpectrumDrawStatusLineDbRangeAndBattery(const char *db_range_text)
 #endif
 }
 
+// Keep the configured battery text and icon in the right-hand status area.
+// Panel titles use at most 11 small ASCII cells (77 pixels).
+void UI_DrawPanelTitle(const char *title)
+{
+    UI_SpectrumDrawStatusLineDbRangeAndBattery(NULL);
+    UI_PrintStringSmallBufferNormal(title, gStatusLine + 2);
+    for (unsigned x = 0; x < LCD_WIDTH; x++)
+        gStatusLine[x] ^= 0xff;
+    ST7565_BlitStatusLine();
+}
+
 void UI_DisplayStatus()
 {
     char str[8] = "";

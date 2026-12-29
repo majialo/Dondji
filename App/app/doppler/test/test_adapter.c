@@ -64,7 +64,11 @@ KEY_Code_t KEYBOARD_Poll(void)
 bool SCANNER_IsScanning(void) { return false; }
 static unsigned stops;
 void MDC1200_AppDisableRx(void) { stops++; }
-void UI_SpectrumDrawStatusLineDbRangeAndBattery(const char *s) { assert(!strcmp(s, "NOAA")); }
+void UI_DrawPanelTitle(const char *s) { assert(strlen(s) <= 11); }
+void DualVfoU8g2_DrawMainFreqStrip(uint32_t f, uint8_t x, uint8_t y, bool broadcast, const char *input)
+{
+    assert(f && x < LCD_WIDTH && y < LCD_HEIGHT && !broadcast && !input);
+}
 void BK4819_SetFilterBandwidth(BK4819_FilterBandwidth_t bw, bool weak)
 {
     assert(bw == BK4819_FILTER_BW_WIDE && !weak);
