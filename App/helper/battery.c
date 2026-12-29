@@ -284,6 +284,11 @@ void BATTERY_GetReadings(const bool bDisplayBatteryLevel)
 
 void BATTERY_TimeSlice500ms(void)
 {
+    BATTERY_Service500ms(true);
+}
+
+void BATTERY_Service500ms(bool audible)
+{
     if (!gLowBattery) {
         return;
     }
@@ -299,7 +304,7 @@ void BATTERY_TimeSlice500ms(void)
     // not transmitting
 
     if (lowBatteryCountdown < lowBatteryPeriod) {
-        if (lowBatteryCountdown == lowBatteryPeriod-1 && !gChargingWithTypeC && !gLowBatteryConfirmed) {
+        if (audible && lowBatteryCountdown == lowBatteryPeriod-1 && !gChargingWithTypeC && !gLowBatteryConfirmed) {
             AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
         }
         return;
@@ -312,7 +317,7 @@ void BATTERY_TimeSlice500ms(void)
     }
 
     // not on charge
-    if (!gLowBatteryConfirmed) {
+    if (audible && !gLowBatteryConfirmed) {
         AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
 #ifdef ENABLE_VOICE
         AUDIO_SetVoiceID(0, VOICE_ID_LOW_VOLTAGE);

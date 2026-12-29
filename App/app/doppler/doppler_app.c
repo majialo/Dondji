@@ -358,9 +358,10 @@ static void battery_tick(void)
             gBatteryUpdateDelayCountdown--;
         BATTERY_GetReadings(true);
     }
-    BATTERY_TimeSlice500ms();
+    // Beeps use TX DSP even with PA off. Keep blink/shutdown but leave SAME running.
+    BATTERY_Service500ms(!g.noaa);
     // The warning beep leaves the AF muted even when the modal squelch is still open.
-    if (gLowBattery && !gLowBatteryConfirmed && gEnableSpeaker && !gReducedService)
+    if (!g.noaa && gLowBattery && !gLowBatteryConfirmed && gEnableSpeaker && !gReducedService)
         BK4819_SetAF(g.af);
     if (gBacklightCountdown_500ms && --gBacklightCountdown_500ms == 0)
         BACKLIGHT_TurnOff();
