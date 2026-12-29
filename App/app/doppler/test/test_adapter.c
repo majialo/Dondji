@@ -168,6 +168,7 @@ static void test_modal(ModulationMode_t modulation, bool noaa)
     // Start with the opposite demodulator state to model entry before squelch opens.
     regs[BK4819_REG_31] = modulation != MODULATION_AM;
     gEeprom.FreqChannel[0] = 201;
+    gEeprom.mdc_id_rx = noaa;
     gCurrentFunction = FUNCTION_FOREGROUND;
     gScanStateDir = SCAN_OFF;
     BK4819_SetFrequency(14580000u);
@@ -202,6 +203,7 @@ static void test_modal(ModulationMode_t modulation, bool noaa)
     APP_RunReceiver(noaa);
     scriptedKeys = false;
     assert(stops == 1);
+    assert(gEeprom.mdc_id_rx == noaa);
     assert(fakeMs >= 700u && samples == 1); // A held PTT stays isolated while battery service runs.
     if (!noaa) assert(g.s.mode == DC_RUN && g.s.dial == 100);
     else assert(filterFrequency == 16242500u);

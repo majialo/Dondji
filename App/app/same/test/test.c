@@ -45,6 +45,9 @@ int main(void)
     assert(feed(b, 10000) == ACCEPT && s.confirmed);
     assert(feed(b, 30000) == ACCEPT && !s.confirmed);
     char tmp[270];
+    strcpy(tmp, a);
+    for (unsigned i = 0; i < strlen(a); i++) tmp[i] |= 0x80;
+    assert(feed(tmp, 46000) == ACCEPT);
     for (unsigned i = 0; i < strlen(a); i++) {
         strcpy(tmp,a);
         tmp[i] = 0;

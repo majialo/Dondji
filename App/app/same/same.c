@@ -54,6 +54,7 @@ enum Result same_byte(Same *s, uint8_t c, uint32_t now)
     }
     Header *h = &s->slot[s->next];
     if (!s->used && c == 0xab) return SYNC;
+    c &= 0x7f;  // 47 CFR 11.31 permits either value for the eighth bit.
     if (s->used >= 252 || c < 32 || c > 126) return ERROR_FRAME;
     h->text[s->used++] = c;
     unsigned n = s->used;
