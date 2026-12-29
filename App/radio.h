@@ -169,6 +169,8 @@ void     RADIO_SetTxParameters(void);
 void     RADIO_SetupAGC(bool listeningAM, bool disable);
 // The menu and shortcut append AUTO after the built manual modes.
 void     RADIO_SetModulationChoice(VFO_Info_t *vfo, uint8_t choice);
+// Applies the receiver's demodulator and audio profile without changing AGC.
+void     RADIO_ApplyDemodulator(ModulationMode_t modulation, const VFO_Info_t *vfo);
 void     RADIO_SetModulation(ModulationMode_t modulation);
 void     RADIO_SetVfoState(VfoState_t State);
 void     RADIO_PrepareTX(void);

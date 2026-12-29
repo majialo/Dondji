@@ -33,7 +33,7 @@ uint8_t gFrameBuffer[FRAME_LINES][LCD_WIDTH], gStatusLine[LCD_WIDTH];
 
 static uint16_t regs[128];
 static uint32_t fakeMs, hardwareFrequency, filterFrequency;
-static unsigned int retunes, alerts, audioChanges, samples;
+static unsigned int retunes, alerts, audioChanges, samples, demodApplications;
 static bool scriptedKeys, heldPtt, speaker, batteryShutdown;
 static int16_t rssi = -120;
 
@@ -75,7 +75,11 @@ void BATTERY_TimeSlice500ms(void)
         gReducedService = true;
 }
 void ST7565_BlitStatusLine(void) {}
-void ST7565_BlitFullScreen(void) {}
+void ST7565_BlitFullScreen(void)
+{
+    assert(demodApplications == 1);
+    assert((regs[BK4819_REG_31] & 1u) == (gRxVfo->Modulation == MODULATION_AM));
+}
 void UI_DisplayClear(void) { memset(gFrameBuffer, 0, sizeof(gFrameBuffer)); }
 void UI_PrintStringSmallAtPixel(const char *text, uint8_t x, uint8_t end,
                                uint8_t y, uint8_t bottom, uint8_t latin)
@@ -122,6 +126,15 @@ void BK4819_RX_TurnOn(void)
     BK4819_WriteRegister(BK4819_REG_30, 0xBFF1);
 }
 void BK4819_SetAF(BK4819_AF_Type_t af) { regs[BK4819_REG_47] = (6u << 12) | (af << 8) | (1u << 6); }
+void RADIO_ApplyDemodulator(ModulationMode_t modulation, const VFO_Info_t *vfo)
+{
+    assert(vfo == gRxVfo && modulation == vfo->Modulation && !speaker);
+    ++demodApplications;
+    const uint8_t affected[] = {0x2A, 0x2B, 0x2F, 0x31, 0x3D, 0x42, 0x43, 0x48, 0x54, 0x55, 0x73, 0x47};
+    for (unsigned int i = 0; i < ARRAY_SIZE(affected); i++)
+        regs[affected[i]] ^= 0x0F0Fu;
+    regs[BK4819_REG_31] = (regs[BK4819_REG_31] & ~1u) | (modulation == MODULATION_AM);
+}
 int16_t BK4819_GetRSSI_dBm(void) { return rssi; }
 void BK4819_PickRXFilterPathBasedOnFrequency(uint32_t frequency)
 {
@@ -136,11 +149,15 @@ void BK4819_SetFrequency(uint32_t frequency)
     regs[BK4819_REG_39] = (uint16_t)(frequency >> 16);
     ++retunes;
 }
-static void test_modal(void)
+static void test_modal(ModulationMode_t modulation)
 {
     gRxVfo = &gEeprom.VfoInfo[0];
     gRxVfo->pRX = &gRxVfo->freq_config_RX;
     gRxVfo->pRX->Frequency = 14580000u;
+    gRxVfo->Modulation = modulation;
+    fakeMs = samples = demodApplications = 0;
+    // Start with the opposite demodulator state to model entry before squelch opens.
+    regs[BK4819_REG_31] = modulation != MODULATION_AM;
     gEeprom.FreqChannel[0] = 201;
     gCurrentFunction = FUNCTION_FOREGROUND;
     gScanStateDir = SCAN_OFF;
@@ -165,7 +182,7 @@ static void test_modal(void)
     gFmRadioMode = true;
     APP_RunDoppler();
     gFmRadioMode = false;
-    assert(retunes == 0);
+    assert(retunes == 0 && demodApplications == 0);
 
     gBatteryCheckCounter = 1;
     scriptedKeys = true;
@@ -173,7 +190,7 @@ static void test_modal(void)
     scriptedKeys = false;
     assert(fakeMs >= 700u && samples == 1); // A held PTT stays isolated while battery service runs.
     assert(g.s.mode == DC_RUN && g.s.dial == 100);
-    assert(retunes == 2 && hardwareFrequency == 14580000u);
+    assert(retunes == 2 && hardwareFrequency == 14580000u && demodApplications == 1);
     assert(memcmp(original, regs, sizeof(original)) == 0);
     assert(memcmp(&eeprom, &gEeprom, sizeof(gEeprom)) == 0);
     assert(!speaker && !gEnableSpeaker && gUpdateStatus && gUpdateDisplay);
@@ -305,7 +322,9 @@ static void test_rx_limits(void)
 int main(void)
 {
     test_rx_limits();
-    test_modal();
+    test_modal(MODULATION_AM);
+    test_modal(MODULATION_FM);
+    test_modal(MODULATION_USB);
     for (uint8_t mode = 0; mode < 3; mode++) {
         test_pass(145800000u, mode);
         test_pass(437800000u, mode);

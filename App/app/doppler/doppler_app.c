@@ -335,6 +335,18 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     const bool savedSpeaker = gEnableSpeaker;
     const ModulationMode_t modulation = gRxVfo->Modulation;
 
+    // Preserve the demodulator registers touched by RADIO_ApplyDemodulator.
+    // REG_47 (AF output) is saved separately with the receiver state.
+    static const uint8_t demodRegisters[] = {
+        0x2A, 0x2B, 0x2F, 0x31, 0x3D, 0x42, 0x43, 0x48, 0x54, 0x55, 0x73,
+#ifdef ENABLE_BYP_RAW_DEMODULATORS
+        0x7E,
+#endif
+    };
+    uint16_t savedDemod[ARRAY_SIZE(demodRegisters)];
+    for (unsigned i = 0; i < ARRAY_SIZE(demodRegisters); i++)
+        savedDemod[i] = BK4819_ReadRegister(demodRegisters[i]);
+
     memset(&g, 0, sizeof(g));
     g.tuned = savedFreq;
     g.s.f0 = gRxVfo->pRX->Frequency * 10u;
@@ -357,6 +369,7 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
     BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE, true);
     BK4819_RX_TurnOn();
+    RADIO_ApplyDemodulator(modulation, gRxVfo);
     BK4819_SetAF(BK4819_AF_MUTE);
     retune();
 
@@ -418,6 +431,8 @@ __attribute__((noinline)) void APP_RunDoppler(void)
     BK4819_SetFrequency(savedFreq);
     BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, (savedGpio & (0x40u >> BK4819_GPIO4_PIN32_VHF_LNA)) != 0);
     BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, (savedGpio & (0x40u >> BK4819_GPIO3_PIN31_UHF_LNA)) != 0);
+    for (unsigned i = 0; i < ARRAY_SIZE(demodRegisters); i++)
+        BK4819_WriteRegister(demodRegisters[i], savedDemod[i]);
     BK4819_WriteRegister(BK4819_REG_47, savedAF);
     BK4819_WriteRegister(BK4819_REG_50, savedMute);
     BK4819_WriteRegister(BK4819_REG_70, savedTone);

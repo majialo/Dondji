@@ -1087,7 +1087,7 @@ void RADIO_SetTxParameters(void)
     }
 }
 
-void RADIO_SetModulation(ModulationMode_t modulation)
+void RADIO_ApplyDemodulator(ModulationMode_t modulation, const VFO_Info_t *vfo)
 {
     #ifdef ENABLE_BYP_RAW_DEMODULATORS
     // BYP on BK4829 uses full audio bypass profile.
@@ -1095,7 +1095,6 @@ void RADIO_SetModulation(ModulationMode_t modulation)
         BK4819_EnterBypass();
         BK4819_SetRegValue(afDacGainRegSpec, 0xF);
         BK4819_WriteRegister(BK4819_REG_3D, 0x2AAB);
-        RADIO_SetupAGC(false, false);
         return;
     }
 
@@ -1104,7 +1103,6 @@ void RADIO_SetModulation(ModulationMode_t modulation)
         BK4819_EnterRaw();
         BK4819_SetRegValue(afDacGainRegSpec, 0xF);
         BK4819_WriteRegister(BK4819_REG_3D, 0x0000);
-        RADIO_SetupAGC(false, false);
         return;
     }
     #endif
@@ -1161,7 +1159,7 @@ void RADIO_SetModulation(ModulationMode_t modulation)
                 BK4819_WriteRegister(0x55, 0x31a9);
             #endif
 
-            BK4819_SetFilterBandwidth(RADIO_GetAMFilterBandwidth(gCurrentVfo), true);
+            BK4819_SetFilterBandwidth(RADIO_GetAMFilterBandwidth(vfo), true);
             break;
         }
 
@@ -1206,7 +1204,11 @@ void RADIO_SetModulation(ModulationMode_t modulation)
     BK4819_SetRegValue(afDacGainRegSpec, 0xF);
     BK4819_WriteRegister(BK4819_REG_3D, modulation == MODULATION_USB ? 0 : 0x2AAB);
     BK4819_SetRegValue(afcDisableRegSpec, modulation != MODULATION_FM);
+}
 
+void RADIO_SetModulation(ModulationMode_t modulation)
+{
+    RADIO_ApplyDemodulator(modulation, gCurrentVfo);
     RADIO_SetupAGC(modulation == MODULATION_AM, false);
 }
 
