@@ -432,7 +432,6 @@ const t_menu_item MenuList[] =
     MENU_ENTRY("POnMsg", MENU_PONMSG),
     MENU_ENTRY("BootHnt", MENU_BOOT_HINT),
     MENU_ENTRY("BootSnd", MENU_BOOT_SOUND),
-    MENU_ENTRY("Airplt", MENU_BREATH), /* 飞机灯 */
     MENU_ENTRY("BLTime", MENU_ABR), // was "ABR"
     MENU_ENTRY("BLMin", MENU_ABR_MIN),
     MENU_ENTRY("BLMax", MENU_ABR_MAX),
@@ -2328,7 +2327,6 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_BOOT_SOUND:
-        case MENU_BREATH:
             strcpy(String, SUBV(gSubMenu_OFF_ON[gSubMenuSelection], gSubMenu_OFF_ON_CN[gSubMenuSelection]));
             break;
 
