@@ -134,6 +134,7 @@ void REGA_TransmitZvei(const uint16_t tones[],const char message[])
     gTxVfo->TX_OFFSET_FREQUENCY = 0;
 
     // Set the modulation to FM narrow
+    gTxVfo->ModulationAuto = false;
     gTxVfo->Modulation = MODULATION_FM;
     gTxVfo->CHANNEL_BANDWIDTH = BK4819_FILTER_BW_NARROW;
 

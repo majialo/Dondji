@@ -292,10 +292,7 @@ void ACTION_SwitchDemodul(void)
 {
     gRequestSaveChannel = 1;
 
-    gTxVfo->Modulation++;
-
-    if(gTxVfo->Modulation == MODULATION_UKNOWN)
-        gTxVfo->Modulation = MODULATION_FM;
+    RADIO_SetModulationChoice(gTxVfo, gTxVfo->ModulationAuto ? MODULATION_FM : gTxVfo->Modulation + 1);
 }
 
 

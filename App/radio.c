@@ -229,6 +229,21 @@ uint16_t RADIO_FindNextChannel(uint16_t Channel, int8_t Direction, bool bCheckSc
     return 0xFFFF;
 }
 
+static void RADIO_ResolveModulation(VFO_Info_t *vfo)
+{
+    if (vfo->ModulationAuto)
+        vfo->Modulation = FREQUENCY_GetBand(vfo->pRX->Frequency) == BAND2_108MHz ? MODULATION_AM : MODULATION_FM;
+}
+
+void RADIO_SetModulationChoice(VFO_Info_t *vfo, uint8_t choice)
+{
+    vfo->ModulationAuto = choice == MODULATION_UKNOWN;
+    if (vfo->ModulationAuto)
+        RADIO_ResolveModulation(vfo);
+    else
+        vfo->Modulation = choice;
+}
+
 void RADIO_InitInfo(VFO_Info_t *pInfo, const uint16_t ChannelSave, const uint32_t Frequency)
 {
     memset(pInfo, 0, sizeof(*pInfo));
@@ -353,6 +368,7 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
             tmp = 0;
         pVfo->TX_OFFSET_FREQUENCY_DIRECTION = tmp;
         tmp = data[3] >> 4;
+        pVfo->ModulationAuto = tmp == MODULATION_AUTO;
         if (tmp >= MODULATION_UKNOWN)
             tmp = MODULATION_FM;
         pVfo->Modulation = tmp;
@@ -537,6 +553,7 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
     }
     #endif
 
+    RADIO_ResolveModulation(pVfo);
     RADIO_ConfigureSquelchAndOutputPower(pVfo);
 }
 
@@ -737,6 +754,7 @@ BK4819_FilterBandwidth_t RADIO_GetAMFilterBandwidth(const VFO_Info_t *pVfo)
 
 void RADIO_SetupRegisters(bool switchToForeground)
 {
+    RADIO_ResolveModulation(gRxVfo);
     BK4819_FilterBandwidth_t Bandwidth = gRxVfo->CHANNEL_BANDWIDTH;
 
     #ifdef ENABLE_FEAT_F4HWN_NARROWER
@@ -1258,6 +1276,7 @@ void RADIO_PrepareTX(void)
     }
 
     RADIO_SelectCurrentVfo();
+    RADIO_ResolveModulation(gCurrentVfo);
 
 #ifdef ENABLE_BK4829_RX_760
     if (FREQUENCY_IsRxOnlyExtension(gCurrentVfo->pTX->Frequency)) {

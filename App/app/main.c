@@ -645,6 +645,7 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             const FREQUENCY_Band_t band = FREQUENCY_GetBand(Frequency);
 
             if (gTxVfo->Band != band) {
+                const bool keepAuto = gHasVfoBackup && gVfoBackup.ModulationAuto;
                 gTxVfo->Band               = band;
                 gEeprom.ScreenChannel[Vfo] = band + FREQ_CHANNEL_FIRST;
                 gEeprom.FreqChannel[Vfo]   = band + FREQ_CHANNEL_FIRST;
@@ -652,6 +653,8 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 SETTINGS_SaveVfoIndices();
 
                 RADIO_ConfigureChannel(Vfo, VFO_CONFIGURE_RELOAD);
+                if (keepAuto)
+                    gTxVfo->ModulationAuto = true;
             }
 
             #ifdef ENABLE_BK4829_RX_760

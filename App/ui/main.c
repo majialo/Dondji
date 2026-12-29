@@ -201,7 +201,7 @@ static void DualVfoHeaderRight(unsigned int vfoIdx, char *out, size_t outLen)
 #else
     const char *bw = (v->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? "WIDE" : "NAR";
 #endif
-    snprintf(out, outLen, "%s %s", gModulationStr[v->Modulation], bw);
+    snprintf(out, outLen, "%s %s", v->ModulationAuto ? "AUTO" : gModulationStr[v->Modulation], bw);
 }
 
 /* 最小字宽约 4px；S 表左侧清空到该列，与频率区错开 */
@@ -2765,7 +2765,8 @@ void UI_DisplayMain(void)
         const char *leftLabel = "Menu";
 #endif
         UI_PrintStringSmallNormalNegative(leftLabel, btnLX0, btnLX1, btnLY);
-        UI_PrintStringSmallNormalNegative(broadcast ? "WFM" : gModulationStr[pVfo->Modulation], btnRX0, btnRX1, btnLY);
+        const char *modulation = pVfo->ModulationAuto ? "AUTO" : gModulationStr[pVfo->Modulation];
+        UI_PrintStringSmallNormalNegative(broadcast ? "WFM" : modulation, btnRX0, btnRX1, btnLY);
 
         // 键盘锁定时，在主页内容之上显示解锁提示框
         // main only 和双守使用相同的偏移，确保显示位置完全一致
@@ -3445,12 +3446,12 @@ void UI_DisplayMain(void)
                     s = code_list[code_type];
 #ifdef ENABLE_FEAT_F4HWN
                 if(gCurrentFunction != FUNCTION_TRANSMIT || activeTxVFO != vfo_num)
-                    t = gModulationStr[mod];
+                    t = vfoInfo->ModulationAuto ? "AUTO" : gModulationStr[mod];
 #endif
                 break;
             }
             default:
-                t = gModulationStr[mod];
+                t = vfoInfo->ModulationAuto ? "AUTO" : gModulationStr[mod];
             break;
         }
 

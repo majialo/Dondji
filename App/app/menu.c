@@ -1197,7 +1197,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             break;
         case MENU_AM:
             //*pMin = 0;
-            *pMax = ARRAY_SIZE(gModulationStr) - 1;
+            *pMax = MODULATION_UKNOWN;
             break;
 
 #ifndef ENABLE_FEAT_F4HWN
@@ -1799,7 +1799,7 @@ void MENU_AcceptSetting(void)
             break;
 
         case MENU_AM:
-            gTxVfo->Modulation     = gSubMenuSelection;
+            RADIO_SetModulationChoice(gTxVfo, gSubMenuSelection);
             gRequestSaveChannel = 1;
             return;
 
@@ -2382,7 +2382,7 @@ void MENU_ShowCurrentSetting(void)
             break;
 
         case MENU_AM:
-            gSubMenuSelection = gTxVfo->Modulation;
+            gSubMenuSelection = gTxVfo->ModulationAuto ? MODULATION_UKNOWN : gTxVfo->Modulation;
             break;
 
 #ifndef ENABLE_FEAT_F4HWN

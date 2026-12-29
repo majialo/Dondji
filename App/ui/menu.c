@@ -1837,7 +1837,10 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_AM:
-            strcpy(String, SUBV(gModulationStr[gSubMenuSelection], gSubMenu_MODULATION_CN[gSubMenuSelection]));
+            if (gSubMenuSelection == MODULATION_UKNOWN)
+                strcpy(String, SUBV("AUTO", "自动"));
+            else
+                strcpy(String, SUBV(gModulationStr[gSubMenuSelection], gSubMenu_MODULATION_CN[gSubMenuSelection]));
             break;
 
         case MENU_AUTOLK:
