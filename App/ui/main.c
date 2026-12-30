@@ -64,6 +64,7 @@
 #include "ui/battery.h"
 #include "ui/inputbox.h"
 #include "ui/main.h"
+#include "app/main.h"
 #include "ui/status.h"
 #include "ui/ui.h"
 #include "audio.h"
@@ -357,10 +358,28 @@ static void DualVfoDrawInvertedHeaderPx(uint8_t y, unsigned int vfoIdx, bool sho
     DualVfoHeaderLeft(vfoIdx, L, sizeof(L));
     DualVfoHeaderRight(vfoIdx, R, sizeof(R));
     /* 黑底范围不变；字下移 1 像素 */
-    DualVfoU8g2_DrawSmallText(L, 2u, (uint8_t)(y + 1u), false);
+
     const unsigned int powerX = LCD_WIDTH - 2u - strlen(power) * 4u;
     const unsigned int rw = DualVfoU8g2_GetSmallTextWidth(R);
     const uint8_t x = rw + 5u < powerX ? powerX - rw - 3u : 2u;
+    // CJK names use the body. Keep the right-hand fields intact for ASCII.
+    if (!SETTINGS_ChannelNameHasCjkUtf8(L)) {
+        char *start = L;
+        unsigned width = x > 4 ? x - 4 : 0;
+        if (DualVfoU8g2_GetSmallTextWidth(L) > width) {
+            uint16_t elapsed = gFlashLightBlinkCounter - DualVfoNameScrollSeed(shortenTopBlack, L);
+            while (*start && DualVfoU8g2_GetSmallTextWidth(start) > width)
+                ++start;
+            unsigned extra = start - L;
+            unsigned phase = (elapsed / 50u) % (extra + 8u);
+            if (phase < extra + 4u)
+                start = L + (phase > 4u ? phase - 4u : 0u);
+            size_t n = strlen(start);
+            while (n && DualVfoU8g2_GetSmallTextWidth(start) > width)
+                start[--n] = 0;
+        }
+        DualVfoU8g2_DrawSmallText(start, 2u, y + 1u, false);
+    }
     DualVfoU8g2_DrawSmallText(R, x, (uint8_t)(y + 1u), false);
     // The existing 3x5 font preserves the lowercase m in the power labels.
     GUI_DisplaySmallest(power, powerX, (uint8_t)(y + 1u), false, false);
@@ -920,6 +939,38 @@ static void DrawLiveCode(unsigned width, uint8_t y)
     DualVfoU8g2_DrawSmallText(line, 1, y, true);
 }
 
+#ifdef ENABLE_DOPPLER
+// The dual detail strip can contain variable-width tones. Replace it as a unit.
+static void DrawDetailNotice(bool dual, const char *label)
+{
+    unsigned y = dual ? DV_Y_TOP_DET : 35;
+    DualVfoClearRectPx(dual ? 0 : 10, y, dual ? 127 : 63, y + 5);
+    DualVfoU8g2_DrawSmallText(label, 10, y, true);
+}
+
+static void DrawMainHint(bool dual)
+{
+    if (gKeypadLocked || gCurrentFunction == FUNCTION_TRANSMIT ||
+        VfoState[0] || VfoState[1] || gScanStateDir != SCAN_OFF)
+        return;
+    char text[16];
+    const char *label = text;
+    if (gInputBoxIndex && IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE))
+        snprintf(text, sizeof(text), "MR %.4s", INPUTBOX_GetAscii());
+    else if (!gMainHintTicks || gInputBoxIndex)
+        return;
+    else if (gMainHint && gMainHint <= MR_CHANNELS_LIST)
+        snprintf(text, sizeof(text), "LIST %02u", (unsigned)gMainHint);
+    else {
+        static const char *const hints[] = {
+            "LIST ALL", "EX OFF", "USE SIMPLE", "DUAL VFO", "REV OFF", "REV ON", "NO CALL"
+        };
+        label = gMainHint ? hints[gMainHint - MR_CHANNELS_LIST - 1] : "LIST OFF";
+    }
+    DrawDetailNotice(dual, label);
+}
+#endif
+
 static void DualVfoDrawBottomSMeterAndBattery(void)
 {
     const uint8_t row   = (uint8_t)(DV_Y_METER / 8u);
@@ -1149,6 +1200,9 @@ static bool UI_DisplayMain_DualVfoTwoPanel(void)
 #endif
         DualVfoDrawBottomChannel(oth);
     DualVfoDrawBottomSMeterAndBattery();
+#ifdef ENABLE_DOPPLER
+    DrawMainHint(true);
+#endif
 
     RxLine = -1;
     return true;
@@ -2073,6 +2127,18 @@ static void UI_DisplayMainMdcIdPopup(void)
         MENU_Hex4(id_text, gMdcId_RX);
     }
 
+#ifdef ENABLE_DOPPLER
+    // Keep the working frequency readable while receiving a station ID.
+    if (gCurrentFunction == FUNCTION_TRANSMIT)
+        return;
+    if (FUNCTION_IsRx() || LiveCodeVisible()) {
+        bool dual = UI_IsDualVfoMainScreen();
+        char compact[12];
+        snprintf(compact, sizeof(compact), "ID %s", id_text);
+        DrawDetailNotice(dual, compact);
+        return;
+    }
+#endif
     text_w = (uint8_t)(strlen(id_text) * pitch);
     content_w = (uint8_t)(BITMAP_CALL_PHONE_WIDTH + gap + text_w);
     icon_x = (uint8_t)(x1 + ((uint8_t)box_w - content_w) / 2u);
@@ -2746,7 +2812,8 @@ void UI_DisplayMain(void)
                 uint16_t t = (FUNCTION_IsRx()) ? (3600 - gRxTimerCountdown_500ms / 2) : (gTxTimerCountdown_500ms / 2);
                 uint16_t m = t / 60;
                 uint8_t s = (uint8_t)(t % 60);
-                sprintf(String, "time: %02u:%02u", (unsigned)m, s);
+                sprintf(String, "%s: %02u:%02u", FUNCTION_IsRx() ? "RX" :
+                        gCurrentFunction == FUNCTION_TRANSMIT ? "TX" : "time", (unsigned)m, s);
                 const int w1 = (int)DualVfoU8g2_GetSmallTextWidth(String);
                 const int x1 = 127 - w1;
                 DualVfoU8g2_DrawSmallText(String, (uint8_t)(x1 > 0 ? x1 : 0), (uint8_t)(line1Y + 2), true);
@@ -2822,9 +2889,12 @@ void UI_DisplayMain(void)
         if (warning && VfoState[vfo] < ARRAY_SIZE(VfoStateStr)) {
             memset(gFrameBuffer[6], 0, LCD_WIDTH);
             DrawVfoWarning(vfo, VfoState[vfo], 49);
-        } else if (keyboardLocked)
+        } else if (keyboardLocked && !broadcast && (FUNCTION_IsRx() || gCurrentFunction == FUNCTION_TRANSMIT))
+            DrawDetailNotice(false, "HOLD #");
+        else if (keyboardLocked)
             UI_DisplayUnlockKeyboard(-12);
         else if (!broadcast) {
+            DrawMainHint(false);
             if (LiveCodeVisible()) {
                 memset(gFrameBuffer[6], 0, LCD_WIDTH);
                 DrawLiveCode(LCD_WIDTH, 49);
@@ -2839,8 +2909,12 @@ void UI_DisplayMain(void)
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_DOPPLER
     UI_DisplayMain_DualVfoTwoPanel();
-    if (keyboardLocked && !warning)
-        UI_DisplayUnlockKeyboard(-4);
+    if (keyboardLocked && !warning) {
+        if (FUNCTION_IsRx() || gCurrentFunction == FUNCTION_TRANSMIT)
+            DrawDetailNotice(true, "HOLD #");
+        else
+            UI_DisplayUnlockKeyboard(-4);
+    }
 #endif
 #endif
 #ifndef ENABLE_DOPPLER

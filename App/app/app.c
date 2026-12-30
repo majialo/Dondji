@@ -1433,6 +1433,10 @@ void cancelUserInputModes(void)
 // this is called once every 500ms
 void APP_TimeSlice500ms(void)
 {
+#ifdef ENABLE_DOPPLER
+    if (gMainHintTicks && !--gMainHintTicks)
+        gUpdateDisplay = true;
+#endif
     gNextTimeslice_500ms = false;
     bool exit_menu = false;
 

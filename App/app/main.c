@@ -86,6 +86,18 @@ static void VFO_RestoreBackup(void) {
     }
 }
 
+#ifdef ENABLE_DOPPLER
+uint8_t gMainHint, gMainHintTicks;
+static void MainHint(uint8_t value)
+{
+    gMainHint = value;
+    gMainHintTicks = 4;
+    gUpdateDisplay = true;
+}
+#else
+#define MainHint(value) ((void)0)
+#endif
+
 static void toggle_chan_scanlist(void)
 {   // toggle the selected channels scanlist setting
 
@@ -95,12 +107,15 @@ static void toggle_chan_scanlist(void)
     if(!IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
 #ifdef ENABLE_SCAN_RANGES
 #ifdef ENABLE_SPECTRUM
-        if (gSetting_SpectrumDisplayMode == 1u)
+        if (gSetting_SpectrumDisplayMode == 1u) {
+            MainHint(HINT_SIMPLE);
             return;
+        }
 #endif
 #ifdef ENABLE_FEAT_F4HWN
         const bool is_main_only = (gEeprom.DUAL_WATCH == DUAL_WATCH_OFF && gEeprom.CROSS_BAND_RX_TX == CROSS_BAND_OFF);
         if (is_main_only) {
+            MainHint(HINT_DUAL);
             gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             return;
         }
@@ -116,6 +131,7 @@ static void toggle_chan_scanlist(void)
     if(att->exclude == true)
     {
         att->exclude = false;
+        MainHint(HINT_INCLUDED);
         MR_SaveChannelAttributesToFlash(gTxVfo->CHANNEL_SAVE, att);
     } 
     else 
@@ -128,6 +144,7 @@ static void toggle_chan_scanlist(void)
             scanlist = 0;
 
         gTxVfo->SCANLIST_PARTICIPATION = scanlist;
+        MainHint(scanlist);
 
         SETTINGS_UpdateChannel(gTxVfo->CHANNEL_SAVE, gTxVfo, true, true, true);
     }
@@ -321,6 +338,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 
         case KEY_8:
             gTxVfo->FrequencyReverse = gTxVfo->FrequencyReverse == false;
+            MainHint(gTxVfo->FrequencyReverse ? HINT_REVERSE : HINT_NORMAL);
             gRequestSaveChannel = 1;
             break;
 
@@ -338,6 +356,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
                 break;
             }
 
+            MainHint(HINT_NO_CALL);
             if (beep)
                 gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             break;

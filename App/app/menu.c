@@ -531,10 +531,14 @@ static void MENU_MemNameAdvanceAfterInput(void)
         gIsInSubMenu = false;
 }
 
-/** Icon-mode menu list: hide all DTMF-related items (they fall under Settings and Other by index). */
+/** Icon-mode menu list: hide advanced DTMF items (they fall under Settings and Other by index). */
 static bool MENU_IsHiddenDtmfMenu(uint8_t menu_id)
 {
-    if (menu_id == MENU_D_ST || menu_id == MENU_D_PRE || menu_id == MENU_D_LIVE_DEC)
+    if (menu_id == MENU_D_ST || menu_id == MENU_D_PRE
+#ifndef ENABLE_DOPPLER
+        || menu_id == MENU_D_LIVE_DEC
+#endif
+    )
         return true;
 #ifdef ENABLE_DTMF_CALLING
     if (menu_id == MENU_ANI_ID ||
@@ -621,6 +625,9 @@ static bool MENU_IsMenuInIconGroup(uint8_t menu_number_1based, uint8_t menu_id, 
         menu_id == MENU_F2SHRT ||
         menu_id == MENU_F2LONG ||
         menu_id == MENU_MLONG ||
+#ifdef ENABLE_DOPPLER
+        menu_id == MENU_D_LIVE_DEC ||
+#endif
         menu_id == MENU_BOOT_SOUND)
     {
         in_settings = true;
