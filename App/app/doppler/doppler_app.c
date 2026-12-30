@@ -8,6 +8,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include "external/printf/printf.h"
 #include <string.h>
 
 #include "app/chFrScanner.h"

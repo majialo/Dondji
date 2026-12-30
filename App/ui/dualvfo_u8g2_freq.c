@@ -24,6 +24,7 @@
 #include "dualvfo_u8g2_freq.h"
 
 #include <stdio.h>
+#include "external/printf/printf.h"
 #include <string.h>
 
 #include "driver/st7565.h"
