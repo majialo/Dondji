@@ -392,3 +392,6 @@ int main(void)
     puts("Native RX, PTT isolation, register restore, countdown wrap and audio hold checks passed.");
     return 0;
 }
+
+// Console sink for the same formatter used by the firmware.
+void _putchar(char c) { putchar(c); }
