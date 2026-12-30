@@ -1,3 +1,7 @@
+**Fusion Dev0.4** · [操作手册](docs/fusion/manual.md) · [PDF](docs/fusion/Fusion-Dev0.4.pdf) · [验收报告](docs/fusion/audit.md)
+
+F+1–9 → Band / A-B / V-M / FC / NOAA / Power / — / Reverse / Call. F+0 → FM. F+* → Scan. Hold 0 → Doppler, 3 → Spectrum, 5 → NOAA SAME, 7 → List / Range. SAME is experimental. Do not rely on it as your only warning source.
+
 <div align="center">
 
 # 🚀 Dondji
@@ -66,14 +70,14 @@ For more information:
 * Motorola R7-style UI (`motorola_r7` branch) + classic phone-style icon menu
 * Dual VFO / MAIN ONLY layout redesign (UV-KX-inspired)
 * Keypad lock / lock-screen UI redesign
-* Chinese / English UI with runtime language switch
+* Fusion Dev0.4 · fixed Chinese UI
 * Menu restructuring & UI refactor
 * Full GB2312 Chinese font in SPI Flash (6766 chars) + T9 pinyin channel naming
 * Browser web flash: firmware, font, calibration, config, channel programming, boot logo
-* Spectrum (`F+5`): Simple / Professional modes + waterfall
-* Toolbox (`F+7`): electronic wooden fish + CW practice
+* Spectrum (hold 3): Simple / Professional modes + waterfall
+ - F+7 idle · VOX / CW disabled
 * MDC1200 Roger / unit ID (TX + RX popup)
-* Built-in ZH/EN help manual
+* [Fusion manual](docs/fusion/manual.md)
 * Common Fusion extras: dedicated FM radio screen, custom boot logo / boot sound, RX/TX timer, etc.
 
 ---

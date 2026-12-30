@@ -1,3 +1,7 @@
+**Fusion Dev0.4** · [操作手册](docs/fusion/manual.md) · [PDF](docs/fusion/Fusion-Dev0.4.pdf) · [验收报告](docs/fusion/audit.md)
+
+F+1–9 → Band / A-B / V-M / FC / NOAA / Power / — / Reverse / Call. F+0 → FM. F+* → Scan. Hold 0 → Doppler, 3 → Spectrum, 5 → NOAA SAME, 7 → List / Range. SAME is experimental. Do not rely on it as your only warning source.
+
 <div align="center">
 
 # 🚀 Dondji（叮咚鸡）
@@ -67,14 +71,14 @@ https://ethanyan6.github.io/Dondji/
 * 仿 Motorola R7 UI（分支：`motorola_r7`）+ 手机风格图标菜单
 * 双 VFO / 仅主信道（MAIN ONLY）界面优化（参考 UV-KX-firmware）
 * 锁屏 / 键盘锁界面重绘
-* 中英双语界面，运行时可切换语言
+* Fusion Dev0.4 固定中文界面
 * 菜单重构与 UI 整理
 * 全量 GB2312 中文字库（SPI Flash，6766 字）+ 九宫格拼音（T9）信道命名
 * 浏览器在线刷机：固件 / 字库 / 校准 / 配置 / 写频 / 开机画面
-* 频谱（`F+5`）：简易 / 专业模式 + 瀑布图
-* CW 练习器（`F+7`）
+* 频谱（长按 3）：简易 / 专业模式 + 瀑布图
+ - F+7 idle · VOX / CW disabled
 * MDC1200 Roger / 机组 ID（收发弹窗）
-* 中英文使用手册
+* [Fusion 中文操作手册](docs/fusion/manual.md)
 * Fusion 版本常见能力：独立收音机页、自定义开机画面 / 提示音、收发计时等
 
 ---
