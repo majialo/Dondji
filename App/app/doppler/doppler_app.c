@@ -81,6 +81,7 @@ static void weather_tune(void)
 {
     same_stop();
     tune(16240000u + weather.channel * 2500u);
+    BK4819_SetAF(BK4819_AF_FM);
     same_start();
     g.live = true;
     g.dirty = true;
@@ -148,7 +149,7 @@ static void audio(void)
     const bool open = g.hold != 0;
     if (open != gEnableSpeaker) {
         gEnableSpeaker = open;
-        BK4819_SetAF(open ? g.af : BK4819_AF_MUTE);
+        if (!g.noaa) BK4819_SetAF(open ? g.af : BK4819_AF_MUTE);
         if (open)
             AUDIO_AudioPathOn();
         else
@@ -361,7 +362,9 @@ static void battery_tick(void)
 {
     if ((++gBatteryCheckCounter & 1u) == 0) {
         if (!gBatteryUpdatePaused && gBatteryUpdateDelayCountdown == 0) {
+            if (g.noaa) same_adc(false);
             BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[gBatteryVoltageIndex], &gBatteryCurrent);
+            if (g.noaa) same_adc(true);
             gBatteryVoltageIndex = (gBatteryVoltageIndex + 1u) & 3u;
         }
         if (gBatteryUpdateDelayCountdown)
@@ -411,11 +414,6 @@ __attribute__((noinline)) void APP_RunReceiver(bool noaa)
         0x7E,
 #endif
     };
-    static const uint8_t modem[] = {0x58,0x5a,0x5b,0x5c,0x5d,0x5e,0x72,0x59,0x3f};
-    uint16_t savedModem[ARRAY_SIZE(modem)];
-    if (noaa)
-        for (unsigned i = 0; i < ARRAY_SIZE(modem); i++)
-            savedModem[i] = BK4819_ReadRegister(modem[i]);
     uint16_t savedDemod[ARRAY_SIZE(demodRegisters)];
     for (unsigned i = 0; i < ARRAY_SIZE(demodRegisters); i++)
         savedDemod[i] = BK4819_ReadRegister(demodRegisters[i]);
@@ -510,8 +508,7 @@ __attribute__((noinline)) void APP_RunReceiver(bool noaa)
     if (noaa) {
         same_stop();
         memset(&receiverScratch, 0, sizeof(receiverScratch));
-        for (unsigned i = 0; i < ARRAY_SIZE(modem); i++)
-            BK4819_WriteRegister(modem[i], savedModem[i]);
+
     }
     BK4819_SetFrequency(savedFreq);
     BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, (savedGpio & (0x40u >> BK4819_GPIO4_PIN32_VHF_LNA)) != 0);

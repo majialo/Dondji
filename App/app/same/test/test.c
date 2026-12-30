@@ -4,22 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static unsigned irq, fifo;
-static uint16_t regs[128];
-uint16_t BK4819_ReadRegister(BK4819_REGISTER_t reg)
-{
-    if (reg == 12) return irq != 0;
-    if (reg == 2) { unsigned v = irq; irq = 0; return v; }
-    if (reg == 0x5f) return fifo;
-    return regs[reg];
-}
-void BK4819_WriteRegister(BK4819_REGISTER_t reg, uint16_t value)
-{
-    assert(reg != 0x30 && reg != 0x33 && reg != 0x5f);
-    if (reg == 0x59) assert(!(value & 0x800));
-    regs[reg] = value;
-}
-
 static const char a[] = "ZCZC-WXR-RWT-006001+0015-1232359-KABC/FM -";
 static const char b[] = "ZCZC-CIV-XYZ-012345-000000+0130-3660000-TEST1234-";
 static Same s;
@@ -73,32 +57,5 @@ int main(void)
         tmp[12+7*i] = '-';
     }
     assert(s.slot[s.last].areas == 31);
-    same_start();
-    assert(regs[0x59] == 0x1008 && regs[0x58] == 5 && regs[0x72] == 5377);
-    irq = 2;
-    assert(same_poll(10) && weather.state == SYNC);
-    unsigned now = 10;
-    for (unsigned i = 0; i < strlen(a); i += 2) {
-        fifo = 0;
-        for (int j = 0; j < 16; j++)
-            fifo |= ((a[i+j/8] >> (j%8)) & 1) << (8*(j/8)+7-j%8);
-        irq = 0x1000;
-        same_poll(now += 31);
-    }
-    assert(weather.state == ACCEPT && !strcmp(weather.data.slot[weather.data.last].text, a));
-    irq = 2;
-    same_poll(++now);
-    irq = 0x1000;
-    same_poll(now += 250);
-    assert(weather.state == ERROR_FRAME && regs[0x59] == 0x1008);
-    irq = 2;
-    same_poll(++now);
-    for (int j = 0; j < 50; j++) same_poll(now += 100);
-    assert(weather.state == ERROR_FRAME);
-    irq = 2;
-    same_poll(++now);
-    irq = 0x2000;
-    same_poll(++now);
-    assert(weather.state == ERROR_FRAME && weather.data.used == 0);
-    puts("SAME headers, 53 events, lengths, repeats, FIFO and recovery passed");
+    puts("SAME parser, 53 events, boundaries and repeats passed");
 }

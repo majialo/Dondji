@@ -23,6 +23,16 @@ typedef struct {
     Same data;
     uint32_t since, polled;
     uint8_t state, channel, page;
+    struct {
+        int16_t window[24];
+        int32_t iq[4];
+        uint32_t bits;
+        uint8_t pos, phase, prev, count;
+        volatile uint8_t head, tail;
+        volatile uint8_t raw[64];
+        volatile uint32_t samples, preambles, valid, errors;
+        volatile bool overflow, active;
+    } af;
 } Weather;
 
 // The two modal receivers never execute concurrently. Both initialize on entry.
@@ -35,3 +45,5 @@ extern ReceiverScratch receiverScratch;
 void same_start(void);
 bool same_poll(uint32_t now);
 void same_stop(void);
+void same_sample(int32_t adc);
+void same_adc(bool enable);

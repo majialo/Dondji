@@ -240,7 +240,7 @@ static void test_weather_pages(void)
     assert(weather.page == 0);
     act(KEY_SIDE1, 3);
     act(KEY_SIDE2, 4);
-    assert(weather.channel == 6 && regs[0x59] == 0x1008);
+    assert(weather.channel == 6 && weather.af.active);
     g.noaa = false;
 }
 
