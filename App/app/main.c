@@ -159,7 +159,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
     switch (Key) {
         case KEY_0:
             #ifdef ENABLE_DOPPLER
-                if (!beep && gScreenToDisplay == DISPLAY_MAIN) {
+                if (beep && gScreenToDisplay == DISPLAY_MAIN) {
                     gDopplerRequested = true;
                     break;
                 }
@@ -249,13 +249,13 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_3:
-            #ifdef ENABLE_FMRADIO
-                // Hold 3 in the main VFO frequency view to select FM. F+3 still toggles VFO/MR.
-                if (beep && IS_FREQ_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
-                    ACTION_FM();
-                    break;
-                }
-            #endif
+#ifdef ENABLE_SPECTRUM
+            if (beep) {
+                APP_RunSpectrum();
+                gRequestDisplayScreen = DISPLAY_MAIN;
+                break;
+            }
+#endif
             #ifdef ENABLE_FEAT_F4HWN
                 gVfoConfigureMode     = VFO_CONFIGURE;
             #endif
@@ -274,6 +274,10 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_5:
+#ifdef ENABLE_DOPPLER
+            if (gScreenToDisplay == DISPLAY_MAIN && !gInputBoxIndex && !gDTMF_InputMode)
+                gWeatherRequested = true;
+#else
             if(!beep) {
 #ifdef ENABLE_NOAA
                 if (!IS_NOAA_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
@@ -296,6 +300,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
                 toggle_chan_scanlist();
             }
 
+            #endif
             break;
 
         case KEY_6:
@@ -303,6 +308,10 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_7:
+            if (beep) {
+                toggle_chan_scanlist();
+                break;
+            }
 #ifdef ENABLE_VOX
             ACTION_Vox();
 //#else
@@ -464,20 +473,15 @@ void channelMoveSwitch(void) {
 static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
     if (bKeyHeld) { // key held down
-        const bool is_key_seven = (Key == KEY_7);
-
-        if (is_key_seven) {
-#ifdef ENABLE_DOPPLER
-            if (bKeyPressed && !gWasFKeyPressed && !gDTMF_InputMode && gScreenToDisplay == DISPLAY_MAIN && !gInputBoxIndex)
-                gWeatherRequested = true;
+        if (bKeyPressed && gWasFKeyPressed && Key <= KEY_9) {
+            HideFKeyIcon();
+            if (Key == KEY_8) ACTION_BackLightOnDemand();
+            if (Key == KEY_9) ACTION_BackLight();
             return;
-#else
-            if (bKeyPressed) {
-                gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-            }
-            return;
-#endif
         }
+        if ((Key == KEY_0 || Key == KEY_5 || Key == KEY_7 || Key == KEY_3) &&
+            (gInputBoxIndex || gDTMF_InputMode || gScanStateDir != SCAN_OFF))
+            return;
 
         if (bKeyPressed) {
             if (gScreenToDisplay == DISPLAY_MAIN) {
@@ -722,27 +726,6 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         if(gEeprom.MENU_LOCK == true && Key != 2) {
             return;
         }
-    #endif
-
-#ifdef ENABLE_DOPPLER
-    if (Key == KEY_7) return;
-#endif
-    if(Key == 8)
-    {
-        ACTION_BackLightOnDemand();
-        return;
-    }
-    else if(Key == 9)
-    {
-        ACTION_BackLight();
-        return;
-    }
-    #ifdef ENABLE_FEAT_F4HWN_GAME
-    else if(Key == 7)
-    {
-        APP_RunCW();
-        return;
-    }
     #endif
 
     processFKeyFunction(Key, false);
@@ -1095,8 +1078,8 @@ void MAIN_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
     if (gFmRadioMode) {
 #ifdef ENABLE_DOPPLER
         if (Key == KEY_0 && !bKeyPressed && !bKeyHeld && gWasFKeyPressed) {
+            HideFKeyIcon();
             ACTION_FM();
-            gDopplerRequested = !gFmRadioMode;
             return;
         }
 #endif
