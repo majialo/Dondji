@@ -1238,7 +1238,9 @@ static void UI_MENU_DrawLauncherAbout40(uint8_t x, uint8_t y)
 
 static void UI_MENU_DrawLauncherPage(void)
 {
+#ifndef ENABLE_CHINESE_ONLY
     static const char * const names_en[] = {"Channel", "Settings", "Display", "Other", "About"};
+#endif
     static const char * const names_cn[] = {
         "\xe4\xbf\xa1\xe9\x81\x93",
         "\xe8\xae\xbe\xe7\xbd\xae",
@@ -1285,6 +1287,9 @@ static void UI_MENU_DrawLauncherPage(void)
 
     if (icon_count > 0)
     {
+#ifdef ENABLE_CHINESE_ONLY
+        UI_PrintStringSmallAtPixel(names_cn[idx], 0, LCD_WIDTH - 1, 47, 62, 0u);
+#else
         const char *label = (gUiLanguage == UI_LANGUAGE_CN) ? names_cn[idx] : names_en[idx];
         if (label[0] != 0)
         {
@@ -1298,6 +1303,7 @@ static void UI_MENU_DrawLauncherPage(void)
                 UI_PrintString(label, 1, LCD_WIDTH - 1, 5, 8);
             }
         }
+#endif
     }
     
     sprintf(index_str, "%u/%u", (unsigned int)(idx + 1), (unsigned int)icon_count);
