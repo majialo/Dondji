@@ -1,4 +1,4 @@
-**Fusion Dev0.4** · [操作手册](docs/fusion/manual.md) · [PDF](docs/fusion/Fusion-Dev0.4.pdf) · [验收报告](docs/fusion/audit.md)
+**Fusion Dev0.4** · [操作手册](docs/fusion/manual.md) · [PDF](docs/fusion/Fusion-Dev0.4.pdf) · [验收报告](docs/fusion/integrity.md)
 
 F+1–9 → Band / A-B / V-M / FC / NOAA / Power / — / Reverse / Call. F+0 → FM. F+* → Scan. Hold 0 → Doppler, 3 → Spectrum, 5 → NOAA SAME, 7 → List / Range. SAME is experimental. Do not rely on it as your only warning source.
 
