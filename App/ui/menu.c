@@ -2457,89 +2457,22 @@ void UI_DisplayMenu(void)
             }
             else
 #endif
-            if (len > 0u && lines == 2u &&
+            if (len > 0u && ((lines == 2u &&
                 (UI_MENU_GetCurrentMenuId() == MENU_TXP ||
                       UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F1LONG ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2LONG ||
                       UI_MENU_GetCurrentMenuId() == MENU_MLONG))
+#ifdef ENABLE_FEAT_F4HWN
+                || (lines == 3u && UI_MENU_GetCurrentMenuId() == MENU_TX_LOCK)
+#endif
+                || (gUiLanguage == UI_LANGUAGE_CN &&
+                    ((lines == 3u && UI_MENU_GetCurrentMenuId() == MENU_SET_NAV) ||
+                     (lines >= 2u && lines <= 3u && UI_MENU_GetCurrentMenuId() == MENU_F_LOCK)))))
             {
                 const uint8_t ld_mix = 0u;
                 uint8_t yp = (uint8_t)(y * 8u + (UI_MENU_GetCurrentMenuId() == MENU_TXP ? 3u : 0u));
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-#ifdef ENABLE_FEAT_F4HWN
-            else if (len > 0u && lines == 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_TX_LOCK)
-            {   /* 段外发射锁「频段内」三行值：行间 2px（与 SF_after_2px / 侧键两行一致） */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-#endif
-            else if (len > 0u && lines == 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_SET_NAV &&
-                     gUiLanguage == UI_LANGUAGE_CN)
-            {   /* 导航键三行值：行间 2px（与侧键两行 / TX_LOCK 一致） */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-            else if (len > 0u && lines >= 2u && lines <= 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_F_LOCK &&
-                     gUiLanguage == UI_LANGUAGE_CN)
-            {   /* 锁定频段 2～3 行值：行间 2px */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
                 i = 0;
                 unsigned int rem = lines;
                 while (i < len && rem > 0u)
