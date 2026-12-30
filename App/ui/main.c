@@ -1116,6 +1116,10 @@ static bool UI_DisplayMain_DualVfoTwoPanel(void)
     } else
 #endif
         DualVfoDrawBottomChannel(oth);
+#if defined(ENABLE_DOPPLER)
+    if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0] && !gKeypadLocked)
+        return true;
+#endif
     DualVfoDrawBottomSMeterAndBattery();
 
     RxLine = -1;
@@ -2800,7 +2804,7 @@ void UI_DisplayMain(void)
     UI_DisplayMain_DualVfoTwoPanel();
     if (keyboardLocked)
         UI_DisplayUnlockKeyboard(-4);
-    else if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0]) {
+    else if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0] && !gKeypadLocked) {
         const unsigned n = strlen(gDTMF_RX_live);
         memset(gFrameBuffer[7], 0, LCD_WIDTH);
         sprintf(String, "DTMF %s", gDTMF_RX_live + (n > 12 ? n - 12 : 0));
