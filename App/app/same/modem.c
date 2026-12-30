@@ -1,9 +1,11 @@
 #include "same.h"
 #include <string.h>
+#include <stddef.h>
 #ifndef ENABLE_SPECTRUM
 ReceiverScratch receiverScratch;
 #endif
 #ifndef __arm__
+uint32_t same_us(void) { return 0; }
 void same_adc(bool enable) { weather.af.active = enable; }
 #endif
 _Static_assert(sizeof(Weather) <= 1024, "shared waterfall buffer");
@@ -24,6 +26,19 @@ void same_sample(int32_t adc)
     static const int8_t cos8[] = {32,23,0,-23,-32,-23,0,23};
     unsigned p = A.pos;
     A.samples++;
+    if (A.settle) {
+        A.settle--;
+        return;
+    }
+    if (A.measuring) {
+        A.gapUs = same_us() - A.lastSampleUs;
+        /* Elapsed EOC-to-EOC slots minus the returning sample. */
+        unsigned slots = (A.gapUs + 40u) / 80u;
+        A.missed = slots > 3 ? slots - 1 : 2;
+        A.totalMissed += A.missed;
+        A.measuring = false;
+    }
+    A.lastSampleUs = same_us();
     int32_t delta = adc - A.window[p];
     A.window[p] = adc;
     A.pos = p == 23 ? 0 : p+1;
@@ -62,7 +77,21 @@ void same_start(void)
     uint8_t ch = weather.channel;
     memset(&weather, 0, sizeof(weather));
     weather.channel = ch;
+    A.settle = 2;
     same_adc(true);
+}
+
+/* Called only with sampling stopped. Never join fragments across a gap. */
+void same_gap(void)
+{
+    memset(&A, 0, offsetof(__typeof__(A), head));
+    A.tail = A.head;
+    A.settle = 2;
+    weather.data.used = 0;
+    if (weather.state == SYNC || weather.state == RECEIVE) {
+        A.errors++;
+        weather.state = ERROR_FRAME;
+    }
 }
 
 bool same_poll(uint32_t now)
@@ -88,6 +117,7 @@ bool same_poll(uint32_t now)
         if (w->state != SYNC && w->state != RECEIVE) continue;
         w->state = same_byte(&w->data, c, now);
         w->since = now;
+        if (w->state != SYNC && w->state != RECEIVE) A.count = 0;
         if (w->state == ACCEPT) {
             w->page = 0;
             A.valid++;

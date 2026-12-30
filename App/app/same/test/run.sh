@@ -21,3 +21,5 @@ for p in Path('docs').glob('font*/cn_font.bin'):
     assert not chars - index, chars - index
     print(p, len(chars), 'glyphs present')
 PY
+cc $flags App/app/same/modem.c App/app/same/same.c App/app/same/test/audio.c -o "$dir/audio"
+python3 App/app/same/test/audio.py "$dir/audio"

@@ -21,14 +21,20 @@ const char *same_event(const char *code);
 
 typedef struct {
     Same data;
-    uint32_t since, polled;
+    uint32_t since, batteryDue;
     uint8_t state, channel, page;
     struct {
         int16_t window[24];
         int32_t iq[4];
         uint32_t bits;
-        uint8_t pos, phase, prev, count;
+        uint8_t pos, phase, prev;
+        volatile uint8_t count;
         volatile uint8_t head, tail;
+        uint8_t settle;
+        volatile uint32_t pauseUs, missed, totalMissed, pauses;
+        volatile uint32_t lastSampleUs, gapUs;
+        volatile bool measuring;
+        bool pending;
         volatile uint8_t raw[64];
         volatile uint32_t samples, preambles, valid, errors;
         volatile bool overflow, active;
@@ -47,3 +53,5 @@ bool same_poll(uint32_t now);
 void same_stop(void);
 void same_sample(int32_t adc);
 void same_adc(bool enable);
+void same_gap(void);
+uint32_t same_us(void);

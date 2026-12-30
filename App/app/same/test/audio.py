@@ -24,3 +24,21 @@ run('high',shift=55,drift=.012)
 run('low',shift=-55,drift=-.012)
 run('truncated',cut=True)
 run('missing',gap=True)
+
+def interrupted(name,at):
+    def pcm(payload):
+        vals=array.array('h')
+        for c in b'\xab'*16+payload:
+            for j in range(8):
+                tone=3+((c>>j)&1)
+                vals.extend(int(9000*math.sin(2*math.pi*tone*t/24)) for t in range(24))
+        return vals.tobytes()+bytes(12500)
+    first=pcm(msg)
+    stream=first+first+pcm(b'NNNN') if name=='NNNN' else first*3
+    result=subprocess.check_output([sys.argv[1],str(at)],input=stream).split(maxsplit=5)
+    print(name,*result[:5])
+    assert result[5].strip()==msg and int(result[2])>=2 and result[4]==b'1'
+    if name=='header': assert result[2]==b'2'
+interrupted('preamble',8*192)
+interrupted('header',26*192)
+interrupted('NNNN',2*((16+len(msg))*192+6250)+18*192)

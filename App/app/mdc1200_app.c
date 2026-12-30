@@ -297,6 +297,17 @@ static void mdc_sampling_stop(void)
    双遍解码: 帧前差分奇偶未知 → 翻转首bit再试 (翻转首bit=反转整个差分流,
    试完还原)。第二遍必须保留: 1200/1800→bit1 映射颠倒时的兜底。 */
 #ifdef ENABLE_DOPPLER
+#include "scheduler.h"
+uint32_t same_us(void)
+{
+    uint32_t ticks, cycles;
+    do {
+        ticks = SCHEDULER_GetTicks10ms();
+        cycles = SysTick->LOAD - SysTick->VAL;
+    } while (ticks != SCHEDULER_GetTicks10ms());
+    return ticks * 10000u + cycles / (SystemCoreClock / 1000000u);
+}
+
 /* Modal receiver owns the ADC only after MDC1200_AppDisableRx(). */
 void same_adc(bool enable)
 {

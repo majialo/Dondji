@@ -208,7 +208,7 @@ static void test_modal(ModulationMode_t modulation, bool noaa)
     scriptedKeys = false;
     assert(stops == 1);
     assert(gEeprom.mdc_id_rx == noaa);
-    assert(fakeMs >= 700u && samples == 1); // A held PTT stays isolated while battery service runs.
+    assert(fakeMs >= 700u && samples == (noaa ? 2u : 1u)); // A held PTT stays isolated while battery service runs.
     if (!noaa) assert(g.s.mode == DC_RUN && g.s.dial == 100);
     else assert(filterFrequency == 16242500u);
     assert(retunes == (noaa ? 3u : 2u) && hardwareFrequency == 14580000u && demodApplications == 1);
@@ -241,6 +241,16 @@ static void test_weather_pages(void)
     act(KEY_SIDE1, 3);
     act(KEY_SIDE2, 4);
     assert(weather.channel == 6 && weather.af.active);
+    for (int state = SYNC; state <= RECEIVE; state++) {
+        weather.state = state;
+        weather.af.pending = true;
+        weather.batteryDue = 100;
+        weather_battery(4099);
+        assert(weather.af.pending);
+        weather_battery(4100);
+        assert(!weather.af.pending && weather.af.active && weather.state == ERROR_FRAME);
+        assert(weather.af.settle == 2 && weather.data.slot[weather.data.last].areas == 2);
+    }
     g.noaa = false;
 }
 

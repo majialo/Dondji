@@ -358,14 +358,43 @@ static void poll_key(uint32_t now)
     g.prevKey = key;
 }
 
+/* Run in foreground. Four seconds covers even a maximum-length header.
+ * A low battery warning bypasses deferral. Keep the 500 ms service independent. */
+static void weather_battery(uint32_t now)
+{
+    if (!weather.af.pending) return;
+    if (!gLowBattery && now - weather.batteryDue < 4000u &&
+        (weather.state == SYNC || weather.state == RECEIVE ||
+         weather.af.head != weather.af.tail)) return;
+    weather.af.pending = false;
+    uint32_t start = same_us();
+    same_adc(false);
+    same_gap();
+    weather.af.measuring = weather.af.lastSampleUs != 0;
+    uint16_t dummy;
+    BOARD_ADC_GetBatteryInfo(&dummy, &gBatteryCurrent);
+    BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[gBatteryVoltageIndex], &gBatteryCurrent);
+    gBatteryVoltageIndex = (gBatteryVoltageIndex + 1u) & 3u;
+    same_adc(true);
+    weather.af.pauseUs = same_us() - start;
+    weather.af.pauses++;
+    g.dirty = true;
+}
+
 static void battery_tick(void)
 {
     if ((++gBatteryCheckCounter & 1u) == 0) {
         if (!gBatteryUpdatePaused && gBatteryUpdateDelayCountdown == 0) {
-            if (g.noaa) same_adc(false);
-            BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[gBatteryVoltageIndex], &gBatteryCurrent);
-            if (g.noaa) same_adc(true);
-            gBatteryVoltageIndex = (gBatteryVoltageIndex + 1u) & 3u;
+            if (g.noaa) {
+                if (!weather.af.pending) {
+                    weather.batteryDue = now_ms();
+                    weather.af.pending = true;
+                }
+                weather_battery(now_ms());
+            } else {
+                BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[gBatteryVoltageIndex], &gBatteryCurrent);
+                gBatteryVoltageIndex = (gBatteryVoltageIndex + 1u) & 3u;
+            }
         }
         if (gBatteryUpdateDelayCountdown)
             gBatteryUpdateDelayCountdown--;
@@ -455,7 +484,10 @@ __attribute__((noinline)) void APP_RunReceiver(bool noaa)
     uint32_t keyAt = now_ms() - KEY_MS;
     while (g.running && !gReducedService) {
         uint32_t now = now_ms();
-        if (noaa && same_poll(now)) g.dirty = true;
+        if (noaa) {
+            if (same_poll(now)) g.dirty = true;
+            weather_battery(now);
+        }
         if (now - keyAt >= KEY_MS) {
             keyAt = now;
             poll_key(now);
