@@ -82,7 +82,9 @@ center_line_t center_line = CENTER_LINE_NONE;
     static int8_t RxBlinkLed = 0;
     static int8_t RxBlinkLedCounter;
     static int8_t RxLine;
+#ifndef ENABLE_DOPPLER
     static uint32_t RxOnVfofrequency;
+#endif
 
     static bool isMainOnly()
     {
@@ -1102,7 +1104,18 @@ static bool UI_DisplayMain_DualVfoTwoPanel(void)
     }
 
     DualVfoDrawTopChannel(tx);
-    DualVfoDrawBottomChannel(oth);
+#if defined(ENABLE_DOPPLER) && defined(ENABLE_SCAN_RANGES)
+    if (gScanRangeStart && !IS_FREQ_CHANNEL(gEeprom.ScreenChannel[tx]))
+        gScanRangeStart = 0;
+    if (gScanRangeStart) {
+        char range[24];
+        sprintf(range, "%u.%05u-%u.%05u", gScanRangeStart / 100000,
+                gScanRangeStart % 100000, gScanRangeStop / 100000, gScanRangeStop % 100000);
+        DualVfoU8g2_DrawSmallText("SCAN RANGE", 2, 31, true);
+        DualVfoU8g2_DrawSmallText(range, 2, 42, true);
+    } else
+#endif
+        DualVfoDrawBottomChannel(oth);
     DualVfoDrawBottomSMeterAndBattery();
 
     RxLine = -1;
@@ -1122,6 +1135,7 @@ static void ST7565_BlitMainPerMode(void)
 
 // ----------------------------------------
 
+#ifndef ENABLE_DOPPLER
 static void DrawSmallPowerBars(uint8_t *p, unsigned int level)
 {
     if(level>6)
@@ -1136,6 +1150,7 @@ static void DrawSmallPowerBars(uint8_t *p, unsigned int level)
         memset(p + 2 + i*3, bar, 2);
     }
 }
+#endif
 #if defined ENABLE_AUDIO_BAR || defined ENABLE_RSSI_BAR
 
 static void DrawLevelBar(uint8_t xpos, uint8_t line, uint8_t level, uint8_t bars)
@@ -2470,7 +2485,9 @@ void UI_MAIN_TimeSlice500ms(void)
 void UI_DisplayMain(void)
 {
     char               String[22];
+#ifndef ENABLE_DOPPLER
     const unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
+#endif
 
     center_line = CENTER_LINE_NONE;
 
@@ -2515,7 +2532,8 @@ void UI_DisplayMain(void)
     if (!broadcast && DualVfoMainFreqEntryScreen() && !keyboardLocked)
     {
         UI_DisplayMainFrequencySelection();
-        goto display_main_after_vfo_loop;
+        ST7565_BlitMainPerMode();
+        return;
     }
 #endif
 
@@ -2777,6 +2795,20 @@ void UI_DisplayMain(void)
     }
 #endif
 
+#ifdef ENABLE_FEAT_F4HWN
+#ifdef ENABLE_DOPPLER
+    UI_DisplayMain_DualVfoTwoPanel();
+    if (keyboardLocked)
+        UI_DisplayUnlockKeyboard(-4);
+    else if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0]) {
+        const unsigned n = strlen(gDTMF_RX_live);
+        memset(gFrameBuffer[7], 0, LCD_WIDTH);
+        sprintf(String, "DTMF %s", gDTMF_RX_live + (n > 12 ? n - 12 : 0));
+        UI_PrintStringSmallNormal(String, 2, 0, 7);
+    }
+#endif
+#endif
+#ifndef ENABLE_DOPPLER
 #ifdef ENABLE_FEAT_F4HWN
     if (!isMainOnly() && !DualVfoShouldUseLegacyMain() && gScreenToDisplay == DISPLAY_MAIN && !gAirCopyBootMode)
     {
@@ -3864,6 +3896,7 @@ display_main_after_vfo_loop:
     //#endif
 #endif
 
+#endif
     UI_DisplayMainMdcIdPopup();
 
 #ifdef ENABLE_FEAT_F4HWN
