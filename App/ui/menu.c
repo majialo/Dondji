@@ -973,59 +973,58 @@ static void UI_MENU_DrawMemNameEdit(unsigned int sub_val_x1, unsigned int candid
 
 static void UI_MENU_DrawLauncherGear40(uint8_t x, uint8_t y)
 {
-    static const uint64_t GEAR40[40] = {
-        0x0000000000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x01C3FFC380ULL,
-        0x03EFFFF7C0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x03FF00FFC0ULL,
-        0x01FC003F80ULL,
-        0x03F8001FC0ULL,
-        0x03F0000FC0ULL,
-        0x07E00007E0ULL,
-        0x07E00007E0ULL,
-        0x07C00003E0ULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x07C00003E0ULL,
-        0x07E00007E0ULL,
-        0x07E00007E0ULL,
-        0x03F0000FC0ULL,
-        0x03F8001FC0ULL,
-        0x01FC003F80ULL,
-        0x03FF00FFC0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x03EFFFF7C0ULL,
-        0x01C3FFC380ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x0000000000ULL
-    };
+    static const uint8_t GEAR40[40][5] = {
+        {0,0,0,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {1,195,255,195,128},
+        {3,239,255,247,192},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {3,255,0,255,192},
+        {1,252,0,63,128},
+        {3,248,0,31,192},
+        {3,240,0,15,192},
+        {7,224,0,7,224},
+        {7,224,0,7,224},
+        {7,192,0,3,224},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {7,192,0,3,224},
+        {7,224,0,7,224},
+        {7,224,0,7,224},
+        {3,240,0,15,192},
+        {3,248,0,31,192},
+        {1,252,0,63,128},
+        {3,255,0,255,192},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {3,239,255,247,192},
+        {1,195,255,195,128},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,0,0,0}};
 
     // Slightly reduce height to 36, keep width stretched to 48.
     for (uint8_t yy = 0; yy < 36; yy++)
     {
         const uint8_t sy = (uint8_t)((yy * 40u) / 36u);
-        const uint64_t row = GEAR40[sy];
+        const uint8_t *row = GEAR40[sy];
         for (uint8_t xx = 0; xx < 48; xx++)
         {
             const uint8_t sx = (uint8_t)((xx * 40u) / 48u);
-            const uint64_t mask = 1ULL << (39 - sx);
-            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), (row & mask) != 0);
+            const uint8_t mask = 128u >> (sx & 7);
+            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), (row[sx/8] & mask) != 0);
         }
     }
 }
