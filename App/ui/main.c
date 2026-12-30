@@ -481,7 +481,7 @@ static void DualVfoDrawAbRxTxOnlyPx(unsigned int vfoIdx, uint8_t y, unsigned int
         if (rxBesideAb)
             DualVfoU8g2_DrawSmallText("RX", rxX, labelY, true);
     }
-    else if (txHere && gDualPttTxVfo == 0xFF)
+    else if (txHere)
         DualVfoU8g2_DrawSmallText("TX", txX, labelY, true);
 }
 
@@ -629,6 +629,15 @@ static void DualVfoDrawTopDetailRowPx(unsigned int topVfoIdx, uint8_t y)
     }
 }
 
+static void DrawVfoWarning(unsigned idx, unsigned state, uint8_t y)
+{
+    char text[32];
+    const uint32_t f = gEeprom.VfoInfo[idx].pRX->Frequency;
+    snprintf(text, sizeof(text), "%c %s %u.%05u", 'A' + idx, VfoStateStr[state],
+             (unsigned)(f / 100000), (unsigned)(f % 100000));
+    DualVfoU8g2_DrawSmallText(text, 2, y, true);
+}
+
 static void DualVfoDrawTopChannel(unsigned int vfoIdx)
 {
     const unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
@@ -644,7 +653,7 @@ static void DualVfoDrawTopChannel(unsigned int vfoIdx)
     if (state != VFO_STATE_NORMAL)
     {
         if (state < ARRAY_SIZE(VfoStateStr))
-            DualVfoU8g2_DrawSmallText(VfoStateStr[state], 2u, DV_Y_TOP_AB, true);
+            DrawVfoWarning(vfoIdx, state, DV_Y_TOP_AB);
         return;
     }
 
@@ -709,6 +718,12 @@ static void DualVfoDrawTopChannel(unsigned int vfoIdx)
     DualVfoDrawTopDetailRowPx(vfoIdx, DV_Y_TOP_DET);
 }
 
+static bool LiveCodeVisible(void)
+{
+    return gSetting_live_DTMF_decoder && gDTMF_RX_live[0] && !gKeypadLocked &&
+           gCurrentFunction != FUNCTION_TRANSMIT;
+}
+
 static void DualVfoDrawBottomChannel(unsigned int vfoIdx)
 {
     const unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
@@ -724,7 +739,7 @@ static void DualVfoDrawBottomChannel(unsigned int vfoIdx)
     if (state != VFO_STATE_NORMAL)
     {
         if (state < ARRAY_SIZE(VfoStateStr))
-            DualVfoU8g2_DrawSmallText(VfoStateStr[state], 2u, DV_Y_BOT_MAIN, true);
+            DrawVfoWarning(vfoIdx, state, DV_Y_BOT_MAIN);
         return;
     }
 
@@ -756,8 +771,8 @@ static void DualVfoDrawBottomChannel(unsigned int vfoIdx)
             {
                 DualVfoFmtChId(vfoIdx, chId, sizeof(chId));
                 uint8_t xch = besideX0;
-                if (txHere && !dualPttSideTx)
-                    xch = (uint8_t)(xch + 9u);
+                if (txHere)
+                    xch = (uint8_t)(xch + 12u);
                 DualVfoU8g2_DrawSmallText(chId, xch, DV_Y_BOT_BESIDE_AB, true);
             }
         }
@@ -779,7 +794,7 @@ static void DualVfoDrawBottomChannel(unsigned int vfoIdx)
                     }
                     /* 中文信道名 → 频率位置（接收或双 PTT 副信道发射时反色） */
                     {
-                        const uint8_t cn_y   = (uint8_t)(DV_Y_BOT_FREQ_LINE + 6u);
+                        const uint8_t cn_y   = (uint8_t)(DV_Y_BOT_FREQ_LINE + 6u - (LiveCodeVisible() && !rxHere ? 9u : 0u));
                         const size_t  nw     = UI_SmallStringPixelWidth(cn);
                         const bool    over   = (int16_t)nw > (int16_t)(DV_NAME_CJK_R - DV_NAME_CJK_L + 1);
                         const int16_t draw_x =
@@ -870,24 +885,9 @@ static void DualVfoDrawSmeterBoxesUv(uint8_t s_level, uint8_t x, uint8_t y)
     }
 }
 
-static uint8_t s_dual_vfo_last_speaking_channel = 0u;
-static bool s_dual_vfo_has_rx_channel_history = false;
-
 static void DualVfoDrawBottomStatusBar(uint8_t left_limit_x, uint8_t right_limit_x)
 {
     (void)left_limit_x;
-
-    const bool is_receiving_signal = FUNCTION_IsRx();
-    if (is_receiving_signal)
-    {
-        const uint8_t current_rx_channel = gEeprom.RX_VFO;
-        const bool current_rx_channel_is_valid = (current_rx_channel <= 1u);
-        if (current_rx_channel_is_valid)
-        {
-            s_dual_vfo_last_speaking_channel = current_rx_channel;
-            s_dual_vfo_has_rx_channel_history = true;
-        }
-    }
 
     /* 最下方一行：LAST A / LAST B；未接收过则不显示 */
     const unsigned status_anchor_x = 57u;
@@ -897,14 +897,29 @@ static void DualVfoDrawBottomStatusBar(uint8_t left_limit_x, uint8_t right_limit
     DualVfoClearRectPx((uint8_t)status_anchor_x, DV_STATUS_BAR_LINE1_Y,
                        clear_x1, (uint8_t)(DV_STATUS_BAR_LINE2_Y + 6u));
 
-    if (!s_dual_vfo_has_rx_channel_history)
+    if (!gLastRxVfo)
         return;
 
-    DualVfoU8g2_DrawSmallText(s_dual_vfo_last_speaking_channel ? "LAST B" : "LAST A",
+    DualVfoU8g2_DrawSmallText(gLastRxVfo == 2 ? "LAST B" : "LAST A",
                               (uint8_t)status_anchor_x, DV_STATUS_BAR_LINE2_Y, true);
 }
 
 /* 主画布最底行：S 表 + S 值 + 电池（最后绘制，独占一行） */
+static void DrawLiveCode(unsigned width, uint8_t y)
+{
+    char line[18];
+    const char *digits = gDTMF_RX_live;
+    unsigned n = strlen(digits);
+    if (n > 12)
+        digits += n - 12;
+    do {
+        snprintf(line, sizeof(line), "DTMF %s", digits);
+        if (DualVfoU8g2_GetSmallTextWidth(line) + 2u <= width)
+            break;
+    } while (*digits++);
+    DualVfoU8g2_DrawSmallText(line, 1, y, true);
+}
+
 static void DualVfoDrawBottomSMeterAndBattery(void)
 {
     const uint8_t row   = (uint8_t)(DV_Y_METER / 8u);
@@ -918,7 +933,9 @@ static void DualVfoDrawBottomSMeterAndBattery(void)
         rowFbNext[c] = 0;
     }
 
-    DualVfoDrawSmeterXbm(DV_SMETER_BAR_X0, DV_SMETER_LABEL_Y);
+    const bool live = LiveCodeVisible();
+    if (!live)
+        DualVfoDrawSmeterXbm(DV_SMETER_BAR_X0, DV_SMETER_LABEL_Y);
 
     {
         const bool   rxActive = FUNCTION_IsRx();
@@ -950,11 +967,17 @@ static void DualVfoDrawBottomSMeterAndBattery(void)
                 strcpy(s9b, "S9");
                 sprintf(dbb, "+%udB", (unsigned)DualVfoMapOverS9ToDisplayStep((unsigned)overDb));
             }
-            DualVfoDrawSmeterBoxesUv(s_level, DV_SMETER_BAR_X0, DV_SMETER_LABEL_Y);
+            if (!live)
+                DualVfoDrawSmeterBoxesUv(s_level, DV_SMETER_BAR_X0, DV_SMETER_LABEL_Y);
+            else {
+                snprintf(dbb, sizeof(dbb), "%ddBm", rssi_dBm);
+                DualVfoU8g2_DrawSmallText(dbb, 2, 50, true);
+                dbb[0] = 0;
+            }
         }
 
         if (s9b[0] != 0)
-            DualVfoU8g2_DrawSmallText(s9b, DV_SMETER_SREAD_X, DV_SMETER_SVALUE_Y, true);
+            DualVfoU8g2_DrawSmallText(s9b, DV_SMETER_SREAD_X, live ? 50 : DV_SMETER_SVALUE_Y, true);
         if (dbb[0] != 0)
             DualVfoU8g2_DrawSmallText(dbb, DV_SMETER_SREAD_X, DV_SMETER_DBB_Y, true);
     }
@@ -1069,7 +1092,12 @@ static void DualVfoDrawBottomSMeterAndBattery(void)
                 }
             }
 
-            DualVfoDrawBottomStatusBar(status_left_limit_x, status_right_limit_x);
+            if (live) {
+                if (gLastRxVfo)
+                    DualVfoU8g2_DrawSmallText(gLastRxVfo == 2 ? "LAST B" : "LAST A", 58, 50, true);
+                DrawLiveCode(status_right_limit_x, 57);
+            } else
+                DualVfoDrawBottomStatusBar(status_left_limit_x, status_right_limit_x);
         }
     }
 }
@@ -1105,21 +1133,21 @@ static bool UI_DisplayMain_DualVfoTwoPanel(void)
 
     DualVfoDrawTopChannel(tx);
 #if defined(ENABLE_DOPPLER) && defined(ENABLE_SCAN_RANGES)
-    if (gScanRangeStart && !IS_FREQ_CHANNEL(gEeprom.ScreenChannel[tx]))
-        gScanRangeStart = 0;
-    if (gScanRangeStart) {
-        char range[24];
-        sprintf(range, "%u.%05u-%u.%05u", gScanRangeStart / 100000,
-                gScanRangeStart % 100000, gScanRangeStop / 100000, gScanRangeStop % 100000);
-        DualVfoU8g2_DrawSmallText("SCAN RANGE", 2, 31, true);
-        DualVfoU8g2_DrawSmallText(range, 2, 42, true);
+    const bool otherBusy = VfoState[oth] != VFO_STATE_NORMAL ||
+        (FUNCTION_IsRx() && gEeprom.RX_VFO == oth) ||
+        (gCurrentFunction == FUNCTION_TRANSMIT &&
+         (gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO) == oth);
+    if (gScanRangeStart && IS_FREQ_CHANNEL(gEeprom.ScreenChannel[tx]) && !otherBusy) {
+        UI_PrintStringSmallAtPixel("频率范围", 2, 53, 32, 43, 0);
+        for (unsigned i = 0; i < 2; ++i) {
+            char text[14];
+            uint32_t f = i ? gScanRangeStop : gScanRangeStart;
+            snprintf(text, sizeof(text), "%4u.%05u", (unsigned)(f / 100000), (unsigned)(f % 100000));
+            DualVfoU8g2_DrawSmallText(text, 63, 31 + 9 * i, true);
+        }
     } else
 #endif
         DualVfoDrawBottomChannel(oth);
-#if defined(ENABLE_DOPPLER)
-    if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0] && !gKeypadLocked)
-        return true;
-#endif
     DualVfoDrawBottomSMeterAndBattery();
 
     RxLine = -1;
@@ -2530,10 +2558,12 @@ void UI_DisplayMain(void)
 #else
     // 键盘锁定时也需要继续绘制主页内容，然后在上面叠加解锁提示框
     const bool keyboardLocked = (gEeprom.KEY_LOCK && gKeypadLocked > 0);
+    const bool warning = !broadcast && (VfoState[gEeprom.TX_VFO] != VFO_STATE_NORMAL ||
+        (!isMainOnly() && VfoState[1 - gEeprom.TX_VFO] != VFO_STATE_NORMAL));
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    if (!broadcast && DualVfoMainFreqEntryScreen() && !keyboardLocked)
+    if (!broadcast && DualVfoMainFreqEntryScreen() && !keyboardLocked && !warning)
     {
         UI_DisplayMainFrequencySelection();
         ST7565_BlitMainPerMode();
@@ -2789,11 +2819,18 @@ void UI_DisplayMain(void)
         UI_PrintStringSmallNormalNegative(broadcast ? "WFM" : modulation, btnRX0, btnRX1, btnLY);
 
         /* Single VFO has a separate 8px status page. */
-        if (keyboardLocked)
+        if (warning && VfoState[vfo] < ARRAY_SIZE(VfoStateStr)) {
+            memset(gFrameBuffer[6], 0, LCD_WIDTH);
+            DrawVfoWarning(vfo, VfoState[vfo], 49);
+        } else if (keyboardLocked)
             UI_DisplayUnlockKeyboard(-12);
-
-        if (!broadcast)
+        else if (!broadcast) {
+            if (LiveCodeVisible()) {
+                memset(gFrameBuffer[6], 0, LCD_WIDTH);
+                DrawLiveCode(LCD_WIDTH, 49);
+            }
             UI_DisplayMainMdcIdPopup();
+        }
         ST7565_BlitFullScreen();
         return;
     }
@@ -2802,14 +2839,8 @@ void UI_DisplayMain(void)
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_DOPPLER
     UI_DisplayMain_DualVfoTwoPanel();
-    if (keyboardLocked)
+    if (keyboardLocked && !warning)
         UI_DisplayUnlockKeyboard(-4);
-    else if (gSetting_live_DTMF_decoder && gDTMF_RX_live[0] && !gKeypadLocked) {
-        const unsigned n = strlen(gDTMF_RX_live);
-        memset(gFrameBuffer[7], 0, LCD_WIDTH);
-        sprintf(String, "DTMF %s", gDTMF_RX_live + (n > 12 ? n - 12 : 0));
-        UI_PrintStringSmallNormal(String, 2, 0, 7);
-    }
 #endif
 #endif
 #ifndef ENABLE_DOPPLER
@@ -3901,7 +3932,10 @@ display_main_after_vfo_loop:
 #endif
 
 #endif
-    UI_DisplayMainMdcIdPopup();
+#ifdef ENABLE_FEAT_F4HWN
+    if (!warning && !keyboardLocked)
+#endif
+        UI_DisplayMainMdcIdPopup();
 
 #ifdef ENABLE_FEAT_F4HWN
     ST7565_BlitMainPerMode();

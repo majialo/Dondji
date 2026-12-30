@@ -2181,6 +2181,11 @@ Skip:
     }
 
     if (gFlagReconfigureVfos) {
+#if defined(ENABLE_SCAN_RANGES) && defined(ENABLE_DOPPLER)
+        // Range belongs to the selected VFO, never the temporary side PTT.
+        if (gDualPttTxVfo == 0xff && !IS_FREQ_CHANNEL(gEeprom.ScreenChannel[gEeprom.TX_VFO]))
+            gScanRangeStart = 0;
+#endif
         RADIO_SelectVfos();
 
 #ifdef ENABLE_NOAA

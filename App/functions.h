@@ -37,6 +37,7 @@ extern FUNCTION_Type_t       gCurrentFunction;
 
 void FUNCTION_Init(void);
 void FUNCTION_Select(FUNCTION_Type_t Function);
+extern uint8_t gLastRxVfo; // 0 unknown, 1 A, 2 B
 bool FUNCTION_IsRx();
 
 #endif
