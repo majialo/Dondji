@@ -1095,6 +1095,17 @@ void MAIN_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
     }
 #endif
 
+    /* F+star and F+navigation consume F on the down edge. Do not
+       reinterpret a repeat of that press as a new scan or tuning command. */
+    static bool consumed;
+    if (Key == KEY_STAR || Key == KEY_UP || Key == KEY_DOWN) {
+        if (bKeyPressed && !bKeyHeld)
+            consumed = gWasFKeyPressed;
+        else if (consumed) {
+            if (!bKeyPressed) consumed = false;
+            return;
+        }
+    }
     if (gDTMF_InputMode && bKeyPressed && !bKeyHeld) {
         const char Character = DTMF_GetCharacter(Key);
         if (Character != 0xFF)
