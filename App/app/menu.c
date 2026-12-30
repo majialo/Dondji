@@ -75,7 +75,11 @@ bool gMenuMainPageActive;
 bool gMenuUseMainOnlyStatus;
 uint8_t gMenuMainPageIconIndex;
 static uint8_t gMenuFilteredCount;
+#ifdef ENABLE_DOPPLER
+static uint8_t gMenuFilteredMap[24]; // One launcher group, checked by the Fusion ELF test.
+#else
 static uint8_t gMenuFilteredMap[80];
+#endif
 static bool gMenuMainPageLastValid;
 static uint8_t gMenuMainPageLastIconIndex;
 static bool gMenuSecondPageLastValid[8];
