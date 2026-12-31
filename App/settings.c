@@ -56,6 +56,10 @@ uint8_t SETTINGS_OutputPowerFromIndex(uint8_t index)
     return index + (index < 2u ? 1u : 2u);
 }
 
+#ifdef ENABLE_DOPPLER
+#include "fusion_version.h"
+#endif
+
 void SETTINGS_InitEEPROM(void)
 {
     uint8_t Data[16] = {0};
@@ -69,7 +73,8 @@ void SETTINGS_InitEEPROM(void)
         PY25Q16_ReadBuffer(0x00A160, storedVersion, sizeof(storedVersion));
 
         // Compare with current version
-        if (strncmp(storedVersion, VERSION_STRING_2, sizeof(storedVersion)) != 0)
+        const bool versionChanged = strncmp(storedVersion, VERSION_STRING_2, sizeof(storedVersion)) != 0;
+        if (versionChanged)
         {
             // Different version: new install or firmware update
 
@@ -78,6 +83,16 @@ void SETTINGS_InitEEPROM(void)
             strncpy(newVersion, VERSION_STRING_2, sizeof(newVersion));
             PY25Q16_WriteBuffer(0x00A160, newVersion, sizeof(newVersion));
 
+        }
+
+#ifdef ENABLE_DOPPLER
+        // A patch upgrade (including the original unsuffixed series) only
+        // updates the marker. Keep the original initialization for new series.
+        if (versionChanged && !FusionSameSeries(storedVersion, VERSION_STRING_2))
+#else
+        if (versionChanged)
+#endif
+        {
             // 2. Reset sensitive parameters (MENU_LOCK, etc.)
             uint8_t configByte[8] = {0};
             PY25Q16_ReadBuffer(0x00A000, configByte, sizeof(configByte));
