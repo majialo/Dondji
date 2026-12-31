@@ -1,0 +1,45 @@
+145800000 Hz, tolerance 500 Hz: 7 PLL retunes, worst 504 Hz, min interval 28400 ms
+437800000 Hz, tolerance 500 Hz: 21 PLL retunes, worst 504 Hz, min interval 9400 ms
+145800000 Hz, tolerance 250 Hz: 14 PLL retunes, worst 254 Hz, min interval 14200 ms
+437800000 Hz, tolerance 250 Hz: 41 PLL retunes, worst 254 Hz, min interval 4800 ms
+145800000 Hz, tolerance 30 Hz: 107 PLL retunes, worst 35 Hz, min interval 1800 ms
+437800000 Hz, tolerance 30 Hz: 297 PLL retunes, worst 35 Hz, min interval 600 ms
+Native RX, PTT isolation, register restore, countdown wrap and audio hold checks passed.
+worst |error| over 2M random cases (18 MHz..1.3 GHz, up to 99999 m/s): 1.144 Hz
+worst |error| for ISS-class cases: 0.702 Hz
+pass curve: worst |table - exact model| = 93 m/s (45 Hz at 145.8 MHz, 136 Hz at 437.8 MHz)
+altitude 350..1200 km: worst error 252 m/s (122 Hz at 145.8 MHz, 367 Hz at 437.8 MHz); ignoring altitude: 1878 m/s
+pass at 145.800 MHz, 11 min, 35 deg (minute: velocity, shift):
+   0 min  + 7.00 km/s  dF  +3404 Hz  RX  +2904 Hz
+   1 min  + 6.86 km/s  dF  +3338 Hz  RX  +2904 Hz
+   2 min  + 6.62 km/s  dF  +3218 Hz  RX  +2904 Hz
+   3 min  + 6.11 km/s  dF  +2972 Hz  RX  +2904 Hz
+   4 min  + 4.94 km/s  dF  +2401 Hz  RX  +1901 Hz
+   5 min  + 2.14 km/s  dF  +1039 Hz  RX   +896 Hz
+   6 min  - 2.14 km/s  dF  -1039 Hz  RX  -1121 Hz
+   7 min  - 4.94 km/s  dF  -2401 Hz  RX  -2122 Hz
+   8 min  - 6.11 km/s  dF  -2972 Hz  RX  -3123 Hz
+   9 min  - 6.62 km/s  dF  -3218 Hz  RX  -3123 Hz
+  10 min  - 6.86 km/s  dF  -3338 Hz  RX  -3123 Hz
+  11 min  - 7.00 km/s  dF  -3404 Hz  RX  -3123 Hz
+  retunes: 7 in 660 s, worst dial lag 500 Hz
+90 checks, 0 failures
+SAME parser, 53 events, boundaries and repeats passed
+docs/font/cn_font.bin 115 glyphs present
+docs/fonts/cn_font.bin 115 glyphs present
+clean b'52158' b'3' b'3' b'0' b'1'
+weak b'52158' b'3' b'3' b'0' b'1'
+noise b'52158' b'3' b'3' b'0' b'1'
+high b'52557' b'3' b'2' b'1' b'1'
+low b'51756' b'3' b'2' b'1' b'1'
+truncated b'48126' b'3' b'2' b'1' b'1'
+missing b'52146' b'3' b'3' b'0' b'1'
+preamble b'52152' b'4' b'3' b'1' b'1'
+header b'52152' b'3' b'2' b'1' b'1'
+NNNN b'44856' b'3' b'2' b'1' b'1'
+11 Fusion ELF key cases passed
+173424 6 3 0 1 ZCZC-WXR-RWT-020103-020209-020091-020121-029047-029165-029095-029037+0030-3650000-KEAX/NWS-
+190643 3 0 3 0 
+83143 3 3 0 1 ZCZC-PEP-NPT-000000+0030-2771820-TEST    -
+105548 4 2 0 1 ZCZC-WXR-SVR-012079-013019-013027-013075-013185-013173+0130-0462024-N0C4LL  -
+86 Fusion ELF routing scenarios passed

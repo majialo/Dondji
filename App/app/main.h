@@ -19,6 +19,12 @@
 
 #include "driver/keyboard.h"
 
+#ifdef ENABLE_DOPPLER
+// 0..25 are the actual scan-list values.
+enum { HINT_INCLUDED = 26, HINT_SIMPLE, HINT_DUAL, HINT_NORMAL, HINT_REVERSE, HINT_NO_CALL };
+extern uint8_t gMainHint, gMainHintTicks;
+#endif
+
 void MAIN_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld);
 void channelMoveSwitch(void);
 

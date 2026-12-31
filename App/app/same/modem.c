@@ -1,97 +1,133 @@
 #include "same.h"
-#include "driver/bk4819.h"
 #include <string.h>
+#include <stddef.h>
 #ifndef ENABLE_SPECTRUM
 ReceiverScratch receiverScratch;
 #endif
+#ifndef __arm__
+uint32_t same_us(void) { return 0; }
+void same_adc(bool enable) { weather.af.active = enable; }
+#endif
+_Static_assert(sizeof(Weather) <= 1024, "shared waterfall buffer");
+#define A weather.af
 
-#define write_reg BK4819_WriteRegister
-#define read_reg BK4819_ReadRegister
-
-static void arm(void)
+/* Sliding one-symbol DFT. Bins 4 and 3 have zero DC response.
+ * 24 * 4095 * 32 >> 8 fits 14 bits, including the initial transient. */
+static int32_t energy(int32_t *q)
 {
-    write_reg(0x59, 0x4008); // clear RX only, four-byte sync
-    write_reg(0x02, 0);
-    write_reg(0x59, 0x1008);
-    weather.data.used = 0;
+    int32_t i = q[0] >> 8, j = q[1] >> 8;
+    return i*i + j*j;
 }
 
-void same_stop(void)
+void same_sample(int32_t adc)
 {
-    write_reg(0x3f, 0);
-    write_reg(0x59, 0x4008);
-    write_reg(0x58, 0);
-    write_reg(0x02, 0);
+    static const int8_t cos6[] = {32,16,-16,-32,-16,16};
+    static const int8_t sin6[] = {0,28,28,0,-28,-28};
+    static const int8_t cos8[] = {32,23,0,-23,-32,-23,0,23};
+    unsigned p = A.pos;
+    A.samples++;
+    if (A.settle) {
+        A.settle--;
+        return;
+    }
+    if (A.measuring) {
+        A.gapUs = same_us() - A.lastSampleUs;
+        /* Elapsed EOC-to-EOC slots minus the returning sample. */
+        unsigned slots = (A.gapUs + 40u) / 80u;
+        A.missed = slots > 3 ? slots - 1 : 2;
+        A.totalMissed += A.missed;
+        A.measuring = false;
+    }
+    A.lastSampleUs = same_us();
+    int32_t delta = adc - A.window[p];
+    A.window[p] = adc;
+    A.pos = p == 23 ? 0 : p+1;
+    unsigned m = p % 6;
+    A.iq[0] += delta * cos6[m];
+    A.iq[1] += delta * sin6[m];
+    A.iq[2] += delta * cos8[p & 7];
+    A.iq[3] += delta * cos8[(p+2) & 7];
+    unsigned bit = energy(A.iq) > energy(A.iq+2);
+    /* Slowly pull transitions to phase zero, decide half a bit later. */
+    if (bit != A.prev) {
+        A.prev = bit;
+        if (A.phase > 12) A.phase++;
+        else if (A.phase) A.phase--;
+    }
+    if (++A.phase >= 24) A.phase = 0;
+    if (A.phase != 12) return;
+    A.bits = (A.bits >> 1) | (bit << 31);
+    if (A.bits == 0xababababu) A.count = 8;
+    else if (!A.count || --A.count) return;
+    A.count = 8;
+    unsigned next = (A.head + 1) & 63;
+    if (next == A.tail) {
+        A.overflow = true;
+        A.count = 0;
+        return;
+    }
+    A.raw[A.head] = A.bits >> 24;
+    A.head = next;
 }
+
+void same_stop(void) { same_adc(false); }
 
 void same_start(void)
 {
-    same_stop();
-    memset(&weather.data, 0, sizeof(weather.data));
-    weather.page = weather.state = 0;
-    // Candidate BK4819 v3 profile. BK4829 timing and serialization need RF validation.
-    write_reg(0x70, 0x80);
-    write_reg(0x72, 5377); // 520.83 * 10.32444
-    write_reg(0x58, 5);    // RX mode 000, SAME bandwidth 010
-    write_reg(0x5a, 0xd5d5); // AB, least significant bit first
-    write_reg(0x5b, 0xd5d5);
-    write_reg(0x5c, read_reg(0x5c) & ~0x40);
-    write_reg(0x5d, 0xff20); // 512 byte ceiling, terminate in software
-    write_reg(0x5e, 1);
-    write_reg(0x3f, 0x3002);
-    arm();
+    uint8_t ch = weather.channel;
+    memset(&weather, 0, sizeof(weather));
+    weather.channel = ch;
+    A.settle = 2;
+    same_adc(true);
 }
 
-static unsigned reverse(unsigned c)
+/* Called only with sampling stopped. Never join fragments across a gap. */
+void same_gap(void)
 {
-    unsigned out = 0;
-    for (unsigned i = 0; i < 8; i++, c >>= 1)
-        out = out * 2 + (c & 1);
-    return out;
+    memset(&A, 0, offsetof(__typeof__(A), head));
+    A.tail = A.head;
+    A.settle = 2;
+    weather.data.used = 0;
+    if (weather.state == SYNC || weather.state == RECEIVE) {
+        A.errors++;
+        weather.state = ERROR_FRAME;
+    }
 }
 
 bool same_poll(uint32_t now)
 {
     Weather *w = &weather;
-    unsigned previous = w->state;
-    uint32_t gap = now - w->polled;
-    w->polled = now;
-    unsigned irq = 0;
-    if (read_reg(0x0c) & 1) {
-        write_reg(2, 0);
-        irq = read_reg(2);
+    unsigned old = w->state;
+    if (A.overflow) {
+        A.tail = A.head;
+        A.overflow = false;
+        w->state = ERROR_FRAME;
+        A.errors++;
+        w->since = now;
     }
-    if ((w->state == SYNC || w->state == RECEIVE) && gap >= 210) {
-        arm();
+    while (A.tail != A.head) {
+        uint8_t c = A.raw[A.tail];
+        A.tail = (A.tail + 1) & 63;
+        if (c == 0xab && w->state != SYNC) {
+            if (w->state == RECEIVE) A.errors++;
+            A.preambles++;
+            w->data.used = 0;
+            w->state = SYNC;
+        }
+        if (w->state != SYNC && w->state != RECEIVE) continue;
+        w->state = same_byte(&w->data, c, now);
+        w->since = now;
+        if (w->state != SYNC && w->state != RECEIVE) A.count = 0;
+        if (w->state == ACCEPT) {
+            w->page = 0;
+            A.valid++;
+        } else if (w->state == ERROR_FRAME) A.errors++;
+    }
+    if ((w->state == SYNC || w->state == RECEIVE) && now-w->since > 5000) {
+        A.errors++;
         w->state = ERROR_FRAME;
         w->since = now;
-        return true;
-    }
-    if (irq & BK4819_REG_02_FSK_RX_SYNC) {
-        w->state = SYNC;
-        w->since = now;
-        w->data.used = 0;
-    }
-    if (w->state == SYNC || w->state == RECEIVE) {
-        // Eight words at 520.83 baud take 246 ms. No documented overrun bit.
-        if (now - w->since >= 5000 || (irq & BK4819_REG_02_FSK_RX_FINISHED)) {
-            w->state = ERROR_FRAME;
-        } else if (irq & BK4819_REG_02_FSK_FIFO_ALMOST_FULL) {
-            unsigned word = read_reg(0x5f);
-            for (unsigned i = 0; i < 2; i++, word >>= 8) {
-                w->state = same_byte(&w->data, reverse(word), now);
-                if (w->state != RECEIVE && w->state != SYNC) break;
-            }
-        }
-        if (w->state != RECEIVE && w->state != SYNC) {
-            arm();
-            w->since = now;
-            if (w->state == ACCEPT) w->page = 0;
-        }
-    } else if (irq & 0x3000) {
-        arm();
-    } else if (now - w->since >= 2000) {
+    } else if ((w->state == ACCEPT || w->state == ERROR_FRAME) && now-w->since >= 2000)
         w->state = LISTEN;
-    }
-    return previous != w->state;
+    return old != w->state;
 }

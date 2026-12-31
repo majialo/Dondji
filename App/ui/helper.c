@@ -528,12 +528,10 @@ static void sort(int16_t *a, int16_t *b)
         if (gEeprom.KEY_LOCK && gKeypadLocked > 0)
         {   // tell user how to unlock the keyboard
             // 在屏幕中间绘制长方形框
-            // 尺寸：宽度 +30(两边各 +15), 高度 18px
-            // X: 9~118 (宽 109), Y 根据 yOffset 调整
             const int16_t rectX1 = 9;    // 左边 X 坐标
             const int16_t rectY1 = 26 + yOffset;   // 上边 Y 坐标（可调整）
             const int16_t rectX2 = 118;  // 右边 X 坐标
-            const int16_t rectY2 = rectY1 + 18;   // 下边 Y 坐标（框高 18px）
+            const int16_t rectY2 = rectY1 + 24;
             
             // 清除弹窗区域（向外 1 像素边框）
             // 只清除指定 Y 范围内的像素，每行只清除需要的 X 范围
@@ -562,39 +560,17 @@ static void sort(int16_t *a, int16_t *b)
             UI_DrawLineBuffer(gFrameBuffer, rectX1, rectY2, rectX2, rectY2, true);      // 下边外线
             UI_DrawLineBuffer(gFrameBuffer, rectX1, rectY2 - 1, rectX2, rectY2 - 1, true); // 下边内线
             
-            // 在长方形框中间第一行绘制锁的形状
-            // 锁和文字的 Y 坐标固定不变
-            const uint8_t lockX = 56;  // 锁图标 X 坐标（居中）
-            const uint8_t lockY = 21;  // 锁图标 Y 坐标（固定位置）
-            const uint8_t lockRow = lockY / 8;
-            memcpy(gFrameBuffer[lockRow] + lockX, gFontKeyLock, sizeof(gFontKeyLock));
-            
-            // 在长方形框中间第二行显示解锁提示文字
-            const uint8_t textY = 28;  // 文字 Y 坐标（固定位置）
-            const uint8_t textRow = textY / 8;
-            const char *unlock_hint_text = "UNLOCK KEYBOARD";
-
+            /* Page-aligned icon and a separate 12px text band inside the border. */
+            const uint8_t lockRow = (rectY1 + 2) / 8;
+            memcpy(gFrameBuffer[lockRow] + (LCD_WIDTH - sizeof(gFontKeyLock)) / 2,
+                   gFontKeyLock, sizeof(gFontKeyLock));
 #ifdef ENABLE_CHINESE
-            if (gUiLanguage == UI_LANGUAGE_CN) {
-                const uint8_t chinese_hint_base_x_start = 0u;
-                const uint8_t chinese_hint_base_x_end = 119u;
-                const uint8_t chinese_hint_offset_x = 1u;
-                const uint8_t chinese_hint_x_start = (uint8_t)(chinese_hint_base_x_start + chinese_hint_offset_x);
-                const uint8_t chinese_hint_x_end = (uint8_t)(chinese_hint_base_x_end + chinese_hint_offset_x);
-
-                unlock_hint_text = "长按#解锁";
-                UI_PrintStringSmallAtPixelKeyLockUnlockHint(
-                    unlock_hint_text,
-                    chinese_hint_x_start,
-                    chinese_hint_x_end,
-                    28u,
-                    42u
-                );
-            } else
+            if (gUiLanguage == UI_LANGUAGE_CN)
+                UI_PrintStringSmallAtPixelKeyLockUnlockHint("长按#解锁", 0, LCD_WIDTH - 1,
+                                                           rectY1 + 18, rectY1 + 29);
+            else
 #endif
-            {
-                UI_PrintStringSmallBold(unlock_hint_text, 36, 92, textRow);
-            }
+                UI_PrintStringSmallBold("UNLOCK KEYBOARD", 0, LCD_WIDTH - 1, lockRow + 1);
         }
     }
 

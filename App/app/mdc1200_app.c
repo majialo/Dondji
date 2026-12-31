@@ -103,6 +103,10 @@ typedef struct {
 
 static mdc_dem_t       s_dem;
 static volatile bool   s_sampling;
+#ifdef ENABLE_DOPPLER
+#include "same/same.h"
+static volatile bool weather_adc;
+#endif
 static volatile uint8_t s_ring_head;
 static volatile uint8_t s_ring_tail;
 static uint8_t          s_ring[64];        /* ISR→主循环字节环(512bit≈427ms) */
@@ -150,6 +154,12 @@ void ADC_COMP_IRQHandler(void)
     const int32_t adc = (int32_t)(ADC1->DR & 0xFFFu);   /* 读DR即清EOC
                                                             (唯一使能的中断源) */
 
+#ifdef ENABLE_DOPPLER
+    if (weather_adc) {
+        same_sample(adc);
+        return;
+    }
+#endif
     mdc_dem_t *m = &s_dem;
 
     /* 前端: DC去除 → 带通双二阶(Q14) */
@@ -229,7 +239,14 @@ static void mdc_sampling_start(void)
        ARR=554→实测14414Hz(+0.10%), 偏差由DPLL闭环吸收。
        TIM3为全新使能(CR1/PSC/ARPE均复位态): ARR直写即生效, 无需EGR重装 */
     TIM3->CR2 = TIM_CR2_MMS_1;            /* MMS=010: update→TRGO */
-    TIM3->ARR = (SystemCoreClock / 14400u) - 1u;
+#ifdef ENABLE_DOPPLER
+    TIM3->CR1 = 0;
+    TIM3->CNT = 0;
+    TIM3->ARR = SystemCoreClock / (weather_adc ? 12500u : 14400u) - 1u;
+    NVIC->ICPR[0] = 1u << ADC_COMP_IRQn;
+#else
+    TIM3->ARR = SystemCoreClock / 14400u - 1u;
+#endif
 
     /* ADC: 切通道4(PA4), TIM3 TRGO外部触发 (停止时BOARD_ADC_Init整态恢复)
        直写(非读改写): 采样期间 ADC 无人共用(电池采样被门控), 且 BOARD_ADC_Init
@@ -279,6 +296,32 @@ static void mdc_sampling_stop(void)
 /* ---- 捕获缓冲整段解码 (解码器无状态; s_cap已是解码域=空中字节XOR 0xFF) ----
    双遍解码: 帧前差分奇偶未知 → 翻转首bit再试 (翻转首bit=反转整个差分流,
    试完还原)。第二遍必须保留: 1200/1800→bit1 映射颠倒时的兜底。 */
+#ifdef ENABLE_DOPPLER
+#include "scheduler.h"
+uint32_t same_us(void)
+{
+    uint32_t ticks, cycles;
+    do {
+        ticks = SCHEDULER_GetTicks10ms();
+        cycles = SysTick->LOAD - SysTick->VAL;
+    } while (ticks != SCHEDULER_GetTicks10ms());
+    return ticks * 10000u + cycles / (SystemCoreClock / 1000000u);
+}
+
+/* Modal receiver owns the ADC only after MDC1200_AppDisableRx(). */
+void same_adc(bool enable)
+{
+    if (enable) {
+        weather_adc = true;
+        mdc_sampling_start();
+    } else if (weather_adc) {
+        mdc_sampling_stop();
+        weather_adc = false;
+    }
+    weather.af.active = weather_adc;
+}
+#endif
+
 static bool mdc_soft_try_decode(void)
 {
     static uint8_t op, arg;    /* 解码器出参, 呼号/ID显示不消费 */

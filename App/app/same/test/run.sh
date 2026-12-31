@@ -5,7 +5,7 @@ trap 'rm -rf "$dir"' EXIT
 flags="-std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -no-pie -IApp"
 cc $flags -DENABLE_FEAT_F4HWN -DENABLE_CHINESE -DENABLE_FMRADIO \
   -DENABLE_WIDE_RX -DENABLE_BK4829_RX_760 App/app/doppler/test/test_adapter.c \
-  App/app/same/*.c App/frequencies.c -o "$dir/adapter"
+  App/app/same/*.c App/external/printf/printf.c App/frequencies.c -o "$dir/adapter"
 "$dir/adapter"
 cc $flags App/app/doppler/test/test_core.c -lm -o "$dir/core"
 "$dir/core"
@@ -21,3 +21,5 @@ for p in Path('docs').glob('font*/cn_font.bin'):
     assert not chars - index, chars - index
     print(p, len(chars), 'glyphs present')
 PY
+cc $flags App/app/same/modem.c App/app/same/same.c App/app/same/test/audio.c -o "$dir/audio"
+python3 App/app/same/test/audio.py "$dir/audio"

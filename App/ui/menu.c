@@ -973,59 +973,58 @@ static void UI_MENU_DrawMemNameEdit(unsigned int sub_val_x1, unsigned int candid
 
 static void UI_MENU_DrawLauncherGear40(uint8_t x, uint8_t y)
 {
-    static const uint64_t GEAR40[40] = {
-        0x0000000000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x01C3FFC380ULL,
-        0x03EFFFF7C0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x03FF00FFC0ULL,
-        0x01FC003F80ULL,
-        0x03F8001FC0ULL,
-        0x03F0000FC0ULL,
-        0x07E00007E0ULL,
-        0x07E00007E0ULL,
-        0x07C00003E0ULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x7FC00003FEULL,
-        0x07C00003E0ULL,
-        0x07E00007E0ULL,
-        0x07E00007E0ULL,
-        0x03F0000FC0ULL,
-        0x03F8001FC0ULL,
-        0x01FC003F80ULL,
-        0x03FF00FFC0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x07FFFFFFE0ULL,
-        0x03EFFFF7C0ULL,
-        0x01C3FFC380ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x00007E0000ULL,
-        0x0000000000ULL
-    };
+    static const uint8_t GEAR40[40][5] = {
+        {0,0,0,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {1,195,255,195,128},
+        {3,239,255,247,192},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {3,255,0,255,192},
+        {1,252,0,63,128},
+        {3,248,0,31,192},
+        {3,240,0,15,192},
+        {7,224,0,7,224},
+        {7,224,0,7,224},
+        {7,192,0,3,224},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {127,192,0,3,254},
+        {7,192,0,3,224},
+        {7,224,0,7,224},
+        {7,224,0,7,224},
+        {3,240,0,15,192},
+        {3,248,0,31,192},
+        {1,252,0,63,128},
+        {3,255,0,255,192},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {7,255,255,255,224},
+        {3,239,255,247,192},
+        {1,195,255,195,128},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,126,0,0},
+        {0,0,0,0,0}};
 
     // Slightly reduce height to 36, keep width stretched to 48.
     for (uint8_t yy = 0; yy < 36; yy++)
     {
         const uint8_t sy = (uint8_t)((yy * 40u) / 36u);
-        const uint64_t row = GEAR40[sy];
+        const uint8_t *row = GEAR40[sy];
         for (uint8_t xx = 0; xx < 48; xx++)
         {
             const uint8_t sx = (uint8_t)((xx * 40u) / 48u);
-            const uint64_t mask = 1ULL << (39 - sx);
-            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), (row & mask) != 0);
+            const uint8_t mask = 128u >> (sx & 7);
+            PutPixel((uint8_t)(x + xx), (uint8_t)(y + yy), (row[sx/8] & mask) != 0);
         }
     }
 }
@@ -1112,7 +1111,7 @@ static void UI_MENU_DrawCccMenuChrome(const t_menu_item *item)
 
 #ifdef ENABLE_CHINESE
     /* Title band; x=10 leaves room for arrow indicator + 3px gap */
-    UI_PrintStringSmallAtPixel(title, 10, 10, 11, 18, 0u);
+    UI_PrintStringSmallAtPixel(title, 10, 10, 11, 22, 0u);
 #else
     /* Left align (End==Start); +3px down when F4HWN VOffset available; x=10 for arrow + 3px gap */
     #ifdef ENABLE_FEAT_F4HWN
@@ -1238,7 +1237,9 @@ static void UI_MENU_DrawLauncherAbout40(uint8_t x, uint8_t y)
 
 static void UI_MENU_DrawLauncherPage(void)
 {
+#ifndef ENABLE_CHINESE_ONLY
     static const char * const names_en[] = {"Channel", "Settings", "Display", "Other", "About"};
+#endif
     static const char * const names_cn[] = {
         "\xe4\xbf\xa1\xe9\x81\x93",
         "\xe8\xae\xbe\xe7\xbd\xae",
@@ -1285,6 +1286,9 @@ static void UI_MENU_DrawLauncherPage(void)
 
     if (icon_count > 0)
     {
+#ifdef ENABLE_CHINESE_ONLY
+        UI_PrintStringSmallAtPixel(names_cn[idx], 0, LCD_WIDTH - 1, 47, 62, 0u);
+#else
         const char *label = (gUiLanguage == UI_LANGUAGE_CN) ? names_cn[idx] : names_en[idx];
         if (label[0] != 0)
         {
@@ -1298,6 +1302,7 @@ static void UI_MENU_DrawLauncherPage(void)
                 UI_PrintString(label, 1, LCD_WIDTH - 1, 5, 8);
             }
         }
+#endif
     }
     
     sprintf(index_str, "%u/%u", (unsigned int)(idx + 1), (unsigned int)icon_count);
@@ -1478,39 +1483,21 @@ void UI_DisplayMenu(void)
     UI_DisplayClear();
     UI_DrawLineBuffer(gFrameBuffer, 0, 0, LCD_WIDTH - 1, 0, true);
 
-    if (!gIsInSubMenu && menu_count >= 1u)
+    if (menu_count >= 1u)
     {
-        /* Unified view: browse mode — title + arrow on title + index */
         const uint8_t actual_idx = UI_MENU_GetActualIndexFromCursor((uint8_t)gMenuCursor);
         UI_MENU_DrawCccMenuChrome(&MenuList[actual_idx]);
+        const uint8_t arrow_y = gIsInSubMenu ? 20u : 4u;
         if (UI_MENU_GetCurrentMenuId() != MENU_VOL)
         {
-            UI_MENU_DrawArrowIndicator(1, 4);
+            UI_MENU_DrawArrowIndicator(1, arrow_y);
             sprintf(String, "%u/%u", (unsigned)(1u + (unsigned)gMenuCursor), (unsigned)menu_count);
-            DualVfoU8g2_DrawSmallText(String, 109, 4, true);
+            DualVfoU8g2_DrawSmallText(String, LCD_WIDTH - 2u - DualVfoU8g2_GetSmallTextWidth(String), 6, true);
         }
 #ifndef ENABLE_FEAT_F4HWN
         else
         {
-            UI_MENU_DrawArrowIndicator(1, 4);
-        }
-#endif
-    }
-    else if (gIsInSubMenu && menu_count >= 1u)
-    {
-        /* Unified view: edit mode — title + arrow on value + index */
-        const uint8_t actual_idx = UI_MENU_GetActualIndexFromCursor((uint8_t)gMenuCursor);
-        UI_MENU_DrawCccMenuChrome(&MenuList[actual_idx]);
-        if (UI_MENU_GetCurrentMenuId() != MENU_VOL)
-        {
-            UI_MENU_DrawArrowIndicator(1, 20);
-            sprintf(String, "%u/%u", (unsigned)(1u + (unsigned)gMenuCursor), (unsigned)menu_count);
-            DualVfoU8g2_DrawSmallText(String, 109, 4, true);
-        }
-#ifndef ENABLE_FEAT_F4HWN
-        else
-        {
-            UI_MENU_DrawArrowIndicator(1, 20);
+            UI_MENU_DrawArrowIndicator(1, arrow_y);
         }
 #endif
     }
@@ -2475,88 +2462,22 @@ void UI_DisplayMenu(void)
             }
             else
 #endif
-            if (len > 0u && lines == 2u &&
-                (UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||
+            if (len > 0u && ((lines == 2u &&
+                (UI_MENU_GetCurrentMenuId() == MENU_TXP ||
+                      UI_MENU_GetCurrentMenuId() == MENU_F1SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F1LONG ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2SHRT ||
                       UI_MENU_GetCurrentMenuId() == MENU_F2LONG ||
                       UI_MENU_GetCurrentMenuId() == MENU_MLONG))
+#ifdef ENABLE_FEAT_F4HWN
+                || (lines == 3u && UI_MENU_GetCurrentMenuId() == MENU_TX_LOCK)
+#endif
+                || (gUiLanguage == UI_LANGUAGE_CN &&
+                    ((lines == 3u && UI_MENU_GetCurrentMenuId() == MENU_SET_NAV) ||
+                     (lines >= 2u && lines <= 3u && UI_MENU_GetCurrentMenuId() == MENU_F_LOCK)))))
             {
                 const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-#ifdef ENABLE_FEAT_F4HWN
-            else if (len > 0u && lines == 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_TX_LOCK)
-            {   /* 段外发射锁「频段内」三行值：行间 2px（与 SF_after_2px / 侧键两行一致） */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-#endif
-            else if (len > 0u && lines == 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_SET_NAV &&
-                     gUiLanguage == UI_LANGUAGE_CN)
-            {   /* 导航键三行值：行间 2px（与侧键两行 / TX_LOCK 一致） */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
-                i = 0;
-                unsigned int rem = lines;
-                while (i < len && rem > 0u)
-                {
-                    const char *pline = String + i;
-                    const uint8_t band = VOL_line_band_height(pline);
-                    if (band == CH_CN_H)
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 11u), ld_mix);
-                    else
-                        UI_PrintStringSmallAtPixel(pline, sub_val_x1, sub_val_x2, yp, (uint8_t)(yp + 7u), 0u);
-                    yp = SF_after_2px(yp, band);
-                    while (i < len && String[i] >= 32)
-                        i++;
-                    while (i < len && String[i] < 32)
-                        i++;
-                    rem--;
-                }
-            }
-            else if (len > 0u && lines >= 2u && lines <= 3u &&
-                     UI_MENU_GetCurrentMenuId() == MENU_F_LOCK &&
-                     gUiLanguage == UI_LANGUAGE_CN)
-            {   /* 锁定频段 2～3 行值：行间 2px */
-                const uint8_t ld_mix = 0u;
-                uint8_t yp = (uint8_t)(y * 8u);
+                uint8_t yp = (uint8_t)(y * 8u + (UI_MENU_GetCurrentMenuId() == MENU_TXP ? 3u : 0u));
                 i = 0;
                 unsigned int rem = lines;
                 while (i < len && rem > 0u)

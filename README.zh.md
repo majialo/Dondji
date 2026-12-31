@@ -1,3 +1,5 @@
+**Fusion Dev0.5** · [固件 BIN](docs/fusion/Dev0.5/Dondji-Fusion-Dev0.5.bin) · [SHA-256](docs/fusion/Dev0.5/SHA256SUMS) · [验收与构建记录](docs/fusion/Dev0.5/README.md) · [版本历史](CHANGELOG.md)
+
 <div align="center">
 
 # 🚀 Dondji（叮咚鸡）
@@ -61,63 +63,41 @@ https://ethanyan6.github.io/Dondji/
 
 ---
 
-## ✨ 功能特性
+## Fusion Dev0.5
 
-* 基于 `F4HWN` **v5.3.1** 开发；当前 Dondji 发布版本 **v5.2.2**
-* 仿 Motorola R7 UI（分支：`motorola_r7`）+ 手机风格图标菜单
-* 双 VFO / 仅主信道（MAIN ONLY）界面优化（参考 UV-KX-firmware）
-* 锁屏 / 键盘锁界面重绘
-* 中英双语界面，运行时可切换语言
-* 菜单重构与 UI 整理
-* 全量 GB2312 中文字库（SPI Flash，6766 字）+ 九宫格拼音（T9）信道命名
-* 浏览器在线刷机：固件 / 字库 / 校准 / 配置 / 写频 / 开机画面
-* 频谱（`F+5`）：简易 / 专业模式 + 瀑布图
-* CW 练习器（`F+7`）
-* MDC1200 Roger / 机组 ID（收发弹窗）
-* 中英文使用手册
-* Fusion 版本常见能力：独立收音机页、自定义开机画面 / 提示音、收发计时等
+Fusion 是面向受支持的 PY32F071 版 UV-K1、UV-K5(8) 和 K6 V3 的固定中文固件。提供单守与双守、六档功率、FM 广播、频谱与测频扫描、仅接收的卫星多普勒补偿，以及 MDC1200 和实时 DTMF。
 
----
+用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的每周例测 RWT。Dev0.5 沿用相同接收实现，现有软件回归通过。实际气象预警仍应通过官方渠道获得。[验收与构建记录](docs/fusion/Dev0.5/README.md)
 
-## 📸 主界面
+| F 后按键 | 功能 | 长按 | 功能 |
+|---|---|---|---|
+| 0 | FM 广播 | 0 | 多普勒 |
+| 1 / 2 / 3 | 频段 / 主副路 / 频率与信道 | 3 | 频谱 |
+| 4 / 5 / 6 | 频率检测 / NOAA / 功率 | 5 | NOAA SAME |
+| 8 / 9 / * | 反转 / 呼叫信道 / 扫描 | 7 | 扫描列表或 VFO 范围 |
 
-<img width="643" height="407" src="https://github.com/user-attachments/assets/2097c20d-58fc-4577-ba84-dbfc83876e03" />
+F+7 空闲。安装、设置及完整键位见 [Dev0.4 中文操作手册](docs/fusion/Fusion-Dev0.4.pdf)。从 Dev0.4 升级或适配 CPS 前，可阅读[配置兼容性说明](docs/fusion/Dev0.5/CPS-HANDOFF.md)。历史固件及验收记录见 [CHANGELOG.md](CHANGELOG.md)。
 
----
+## LCD 界面
 
-## 🧭 如何进入 MAIN ONLY（仅主信道）
+| 单守 | 双守 | NOAA SAME |
+|---|---|---|
+| ![单守 VFO](docs/fusion/gallery/vfo/single.png) | ![双守 VFO](docs/fusion/gallery/vfo/dual.png) | ![NOAA 监听](docs/fusion/gallery/same/noaa-listen.png) |
+| **多普勒** | **FM 广播** | **关于** |
+| ![多普勒跟踪](docs/fusion/gallery/doppler/doppler-track.png) | ![FM 广播](docs/fusion/gallery/radio/fm.png) | ![Dev0.5 关于页](docs/fusion/gallery/settings/about.png) |
 
-1. 按 Menu
-2. 进入图标菜单第 3 项：**显示**
-3. 选择第 2 项：**接收模式**
-4. 选择：**仅主信道**
-5. 退出菜单
+以上 128×64 帧由 Dev0.5 ARM 虚拟 CPU 在模拟输入下生成。每张图的固件版本和测试环境见[完整分类图库](docs/fusion/gallery/README.md)。
 
----
-
-## ⏱ 计时功能
-
-Fusion 等默认编译预设已开启收发计时（`ENABLE_FEAT_F4HWN_RX_TX_TIMER`）。
-
-如需在自定义编译中显式开启：
+## 编译
 
 ```bash
--DENABLE_FEAT_F4HWN_RX_TX_TIMER=ON
+cmake --preset Fusion
+cmake --build --preset Fusion
 ```
 
----
+产物位于 `build/Fusion/Dondji.fusion.bin`。以下为上游在线工具说明。安装本版请下载页首 BIN，并选取本地文件。
 
-## 🔀 双 VFO 页面
-
-<img width="643" height="407" alt="image" src="https://github.com/user-attachments/assets/d606de69-2cc5-4f27-871b-d4d28c5e967e" />
-
----
-
-## 🌐 语言切换
-
-Menu → 显示 → 显示语言 → 中文 / English
-
----
+上游与项目署名见 [NOTICE](NOTICE)，分发条款见 [LICENSE](LICENSE)。
 
 ## 🌐 在线刷机
 

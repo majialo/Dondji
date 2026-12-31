@@ -1361,10 +1361,8 @@ void SETTINGS_UpdateChannel(uint16_t channel, const VFO_Info_t *pVFO, bool keep,
 #endif
         if(save)
         {
-            uint16_t buf[MR_CHANNELS_MAX + 24];
-            PY25Q16_ReadBuffer(0x008000, buf, sizeof(buf));
-            buf[channel] = state.__val;
-            PY25Q16_WriteBuffer(0x008000, buf, sizeof(buf));
+            // The driver already preserves the rest of the erase sector.
+            MR_SaveChannelAttributesToFlash(channel, &state);
         }
 
         MR_SetChannelAttributes(channel, &att);

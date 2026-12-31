@@ -43,6 +43,8 @@
 
 FUNCTION_Type_t gCurrentFunction;
 
+uint8_t gLastRxVfo;
+
 bool FUNCTION_IsRx()
 {
     return gCurrentFunction == FUNCTION_MONITOR ||
@@ -267,6 +269,8 @@ void FUNCTION_Select(FUNCTION_Type_t Function)
     }
 
     gCurrentFunction = Function;
+    if (FUNCTION_IsRx() && gEeprom.RX_VFO < 2)
+        gLastRxVfo = gEeprom.RX_VFO + 1;
 
     if (bWasPowerSave && Function != FUNCTION_POWER_SAVE) {
         BK4819_Conditional_RX_TurnOn_and_GPIO6_Enable();

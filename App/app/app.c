@@ -1433,6 +1433,10 @@ void cancelUserInputModes(void)
 // this is called once every 500ms
 void APP_TimeSlice500ms(void)
 {
+#ifdef ENABLE_DOPPLER
+    if (gMainHintTicks && !--gMainHintTicks)
+        gUpdateDisplay = true;
+#endif
     gNextTimeslice_500ms = false;
     bool exit_menu = false;
 
@@ -2181,6 +2185,11 @@ Skip:
     }
 
     if (gFlagReconfigureVfos) {
+#if defined(ENABLE_SCAN_RANGES) && defined(ENABLE_DOPPLER)
+        // Range belongs to the selected VFO, never the temporary side PTT.
+        if (gDualPttTxVfo == 0xff && !IS_FREQ_CHANNEL(gEeprom.ScreenChannel[gEeprom.TX_VFO]))
+            gScanRangeStart = 0;
+#endif
         RADIO_SelectVfos();
 
 #ifdef ENABLE_NOAA
