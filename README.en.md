@@ -1,6 +1,4 @@
-**Fusion Dev0.4** · [操作手册](docs/fusion/manual.md) · [PDF](docs/fusion/Fusion-Dev0.4.pdf) · [验收报告](docs/fusion/audit.md)
-
-F+1–9 → Band / A-B / V-M / FC / NOAA / Power / — / Reverse / Call. F+0 → FM. F+* → Scan. Hold 0 → Doppler, 3 → Spectrum, 5 → NOAA SAME, 7 → List / Range. SAME is experimental. Do not rely on it as your only warning source.
+**Fusion Dev0.5** · [Firmware BIN](docs/fusion/Dev0.5/Dondji-Fusion-Dev0.5.bin) · [SHA-256](docs/fusion/Dev0.5/SHA256SUMS) · [Release verification](docs/fusion/Dev0.5/README.md) · [Changelog](CHANGELOG.md)
 
 <div align="center">
 
@@ -64,63 +62,41 @@ For more information:
 
 ---
 
-## ✨ Features
+## Fusion Dev0.5
 
-* Based on F4HWN **v5.3.1**; current Dondji release **v5.2.2**
-* Motorola R7-style UI (`motorola_r7` branch) + classic phone-style icon menu
-* Dual VFO / MAIN ONLY layout redesign (UV-KX-inspired)
-* Keypad lock / lock-screen UI redesign
-* Fusion Dev0.4 · fixed Chinese UI
-* Menu restructuring & UI refactor
-* Full GB2312 Chinese font in SPI Flash (6766 chars) + T9 pinyin channel naming
-* Browser web flash: firmware, font, calibration, config, channel programming, boot logo
-* Spectrum (hold 3): Simple / Professional modes + waterfall
- - F+7 idle · VOX / CW disabled
-* MDC1200 Roger / unit ID (TX + RX popup)
-* [Fusion manual](docs/fusion/manual.md)
-* Common Fusion extras: dedicated FM radio screen, custom boot logo / boot sound, RX/TX timer, etc.
+Fusion is the fixed-Chinese edition for supported PY32F071 UV-K1 and UV-K5(8)/K6 V3 hardware. It includes single and dual VFO screens, six power selections, FM broadcast reception, spectrum and frequency scanning, receive-only satellite Doppler tracking, MDC1200 and live DTMF.
 
----
+The user confirmed reception and parsing of an actual NOAA Required Weekly Test (RWT) broadcast on Dev0.4. Dev0.5 carries the same receiver and passed the software suite. Forecast and warning information should come from official sources. [Acceptance and build results](docs/fusion/Dev0.5/README.md)
 
-## 📸 Main UI
+| Press F, then | Action | Hold | Action |
+|---|---|---|---|
+| 0 | FM broadcast | 0 | Doppler |
+| 1 / 2 / 3 | Band / A–B / VFO–memory | 3 | Spectrum |
+| 4 / 5 / 6 | Frequency detection / NOAA / power | 5 | NOAA SAME |
+| 8 / 9 / * | Reverse / call memory / scan | 7 | Scan list or VFO range |
 
-<img width="643" src="https://github.com/user-attachments/assets/2097c20d-58fc-4577-ba84-dbfc83876e03" />
+F+7 is unassigned. For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](docs/fusion/Dev0.5/CPS-HANDOFF.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
 
----
+## LCD preview
 
-## 🧭 MAIN ONLY Mode
+| Single VFO | Dual VFO | NOAA SAME |
+|---|---|---|
+| ![Single VFO](docs/fusion/gallery/vfo/single.png) | ![Dual VFO](docs/fusion/gallery/vfo/dual.png) | ![NOAA monitoring](docs/fusion/gallery/same/noaa-listen.png) |
+| **Doppler** | **FM** | **About** |
+| ![Doppler tracking](docs/fusion/gallery/doppler/doppler-track.png) | ![FM broadcast](docs/fusion/gallery/radio/fm.png) | ![Fusion Dev0.5 About](docs/fusion/gallery/settings/about.png) |
 
-1. Press Menu
-2. Open the 3rd icon: **Display**
-3. Open item 2: **RxMode**
-4. Select **MAIN ONLY**
-5. Exit
+These 128×64 frames come from the Dev0.5 ARM virtual CPU test with simulated inputs. The [full gallery](docs/fusion/gallery/README.md) labels the version and test environment of each image.
 
----
-
-## ⏱ Timer
-
-RX/TX timer is enabled by default in Fusion and other default presets (`ENABLE_FEAT_F4HWN_RX_TX_TIMER`).
-
-To enable it explicitly in a custom build:
+## Build
 
 ```bash
--DENABLE_FEAT_F4HWN_RX_TX_TIMER=ON
+cmake --preset Fusion
+cmake --build --preset Fusion
 ```
 
----
+The binary is `build/Fusion/Dondji.fusion.bin`. The official upstream flasher is described below. For this build, download the BIN above and select it as a local file.
 
-## 🔀 Dual VFO UI
-
-<img width="643" height="407" alt="image" src="https://github.com/user-attachments/assets/d606de69-2cc5-4f27-871b-d4d28c5e967e" />
-
----
-
-## 🌐 Language
-
-Menu → Display → Lang → 中文 / English
-
----
+Upstream credits and distribution terms are in [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
 ## 🌐 Web Flash Tool
 

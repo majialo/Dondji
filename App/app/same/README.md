@@ -1,6 +1,8 @@
-# Dev0.4 软件 AFSK 接收
+# Fusion 软件 AFSK 接收
 
 主界面 F+5 或长按 5。参阅[操作手册](../../../docs/fusion/manual.md)及[开发报告](../../../docs/fusion/audit.md)。旧硬件方案在 K1、K6 V3 未通过，以下只作历史记录。不得作为唯一安全预警来源。
+
+用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的 RWT（每周例行测试）。Dev0.5 继承此接收实现并通过现有软件回归，见[验收记录](../../../docs/fusion/Dev0.5/README.md)。
 
 ## 历史 FSK 版本（已停用，以下按键和固件摘要不再适用）
 
@@ -65,4 +67,4 @@ python3 App/app/same/test/keys.py
 
 -fstack-usage 和 -fcallgraph-info=su 链接所得二进制哈希相同。main 112 B，APP_RunReceiver 216 B，含低电量关机、状态栏和字库显示路径的可见最长直接调用链合计约 776 B。链接脚本已预留 1024 B 栈。间接调用、库内部和中断叠加未计入，不能作为最坏栈上界。
 
-[固件](../../../docs/firmware/Dondji.fusion.bin) SHA-256 为 `d58df9cb5252dfa5299602a7cd17239074ed116899020c9c5e681318ad6fc156`。
+[历史 FSK 构建的固件（b198ecc0 归档）](https://github.com/majialo/Dondji/blob/b198ecc0/docs/firmware/Dondji.fusion.bin) SHA-256 为 `d58df9cb5252dfa5299602a7cd17239074ed116899020c9c5e681318ad6fc156`。
