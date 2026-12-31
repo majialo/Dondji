@@ -4,7 +4,7 @@
 
 ---
 
-## 为何必须同步 `App/settings.h` 与 `docs/js/flash.js`
+## 为何必须同步 `App/settings.h` 与 `docs/cps/resources.mjs`
 
 固件里**不**从 `cn_font_data.h` 大数组读布局，而是用 **`App/settings.h`** 里的 `CN_FONT_*` 去 SPI Flash 里取位图、Unicode 索引、**拼音表**。
 
@@ -13,7 +13,7 @@
 - 任意拼音候选错乱（例如输入 `zhong` 却出现毫不相干的字），或大量音节匹配失败；
 - **不是个别音节 bug**，而是整张拼音表整体错位。
 
-网页工具里的 **`docs/js/flash.js`** 若与头文件不一致，校验版本字节、读取索引时会偏离正确地址，同样会造成「字库对了、工具以为错了」或写入错位。
+网页工具里的 **`docs/cps/resources.mjs`** 若与头文件不一致，校验版本字节、读取索引时会偏离正确地址，同样会造成「字库对了、工具以为错了」或写入错位。
 
 **结论**：每次重生成字库后，必须把 **`cn_font_data.h` 顶部的布局宏**同步到 **`settings.h`** 与 **`flash.js`**，再**重新编译并刷固件**；仅刷字库 bin、不刷含新常量的固件，问题仍在。
 
@@ -75,7 +75,7 @@ python App/tools/gen_cn_font.py
 
 更新到：
 - `App/settings.h` 中的 `#if defined(ENABLE_CHINESE)` 块
-- `docs/js/flash.js` 顶部的 `const CN_FONT_*`
+- `docs/cps/resources.mjs` 的字库大小、版本和索引参数
 
 ### 步骤 5：更新文档中的字数说明
 
@@ -104,8 +104,8 @@ for c in chars:
 - [ ] 修改 `App/tools/gen_cn_font.py`：在 `PINYIN_MAP` 添加拼音映射
 - [ ] 运行 `python App/tools/gen_cn_font.py`，无报错
 - [ ] 确认生成：`App/cn_font_data.h`、`docs/font/cn_font.bin`、`docs/fonts/cn_font.bin`
-- [ ] **`App/settings.h`**：同步 `CN_FONT_*` 常量
-- [ ] **`docs/js/flash.js`**：同步 `CN_FONT_*` 常量
+- [ ] **`App/settings.h`**：同步字库大小、版本和索引参数
+- [ ] **`docs/cps/resources.mjs`**：同步字库大小、版本和索引参数
 - [ ] 文档：`README.md`、`README.zh.md`、`README.en.md`、`docs/index.html`、`docs/fonts/README.md`
 - [ ] **重新编译固件并烧录**
 - [ ] 设备测试：命名信道 → 拼音模式 → 输入新字符拼音，候选应正常
@@ -205,7 +205,7 @@ for k, v in targets.items():
 4. `docs/font/cn_font.bin` - 自动生成
 5. `docs/fonts/cn_font.bin` - 自动复制
 6. `App/settings.h` - 同步常量
-7. `docs/js/flash.js` - 同步常量
+7. `docs/cps/resources.mjs` - 同步常量
 8. `README.md` - 更新字数说明
 9. `README.zh.md` - 更新字数说明
 10. `README.en.md` - 更新字数说明

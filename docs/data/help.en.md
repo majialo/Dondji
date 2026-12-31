@@ -46,11 +46,11 @@ Welcome to **Dondji (叮咚鸡)**. This chapter covers basic operation after pow
 
 **Single-watch screen:**
 
-![Single-watch screen](images/main_only_s.png)
+![Single-watch screen](../images/main_only_s.png)
 
 **Dual-watch screen:**
 
-![Dual-watch screen](images/AB_s.png)
+![Dual-watch screen](../images/AB_s.png)
 
 ### Common Keys (Main Screen)
 
@@ -272,7 +272,7 @@ Before entering the spectrum, choose the UI style in the menu:
 
 This setting is stored in configuration (SPI `0x00A148`) and is included in config backup/restore.
 
-![Spectrum screen](images/频谱.jpg)
+![Spectrum screen](../images/频谱.jpg)
 
 **Spectrum keys:**
 
