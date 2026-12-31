@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises';
 import { Radio, SerialLink, Framer, crc16, packet, view } from '../protocol.mjs';
 import { editChannel, decodeChannel, clearChannel, encodeName, CHANNEL_COUNT, ATTR_BASE, NAME_BASE, powers, steps } from '../channels.mjs';
 import { decodeSettings, editSetting } from '../settings.mjs';
-import { configurationPlan, decodeContacts, deltaChunks, emptyImage, encodeContacts, exportImage, importImage, previewDiff, readImage, restoreImage, verifyAndWrite } from '../config.mjs';
+import { sha256, configurationPlan, decodeContacts, deltaChunks, emptyImage, encodeContacts, exportImage, importImage, previewDiff, readImage, restoreImage, verifyAndWrite } from '../config.mjs';
 import { createController } from '../controller.mjs';
 import { loadFont, knownFirmware, logoFromPixels, validLogo, programFirmware } from '../resources.mjs';
 import { channelRows, csvRows, spreadsheet, writeCsv } from '../spreadsheet.mjs';
-import { MockPort, mockSerial, fixture, memoryStorage, assertConfigRanges } from './mock-serial.mjs';
+import { Loader, MockPort, mockSerial, fixture, memoryStorage, assertConfigRanges } from './mock-serial.mjs';
 
 async function connected(port = new MockPort()) {
   const storage = memoryStorage();
@@ -60,8 +60,8 @@ test('mock serial timeouts, checksum errors and link cleanup', async () => {
   assert.equal(port.readable, null);
 });
 
-test('hardware version, build markers and lock state gate all configuration writes', async () => {
-  for (const port of [new MockPort({ version: 'Other 1.0' }), new MockPort({ locked: true }), new MockPort()]) {
+test('storage structure, build markers and lock state gate all configuration writes', async () => {
+  for (const port of [new MockPort({ locked: true }), new MockPort()]) {
     if (!port.locked && port.version === 'F4HWN Dev0.4') port.memory[0xa158] = 0xff;
     const { cps } = await connected(port);
     assert.equal(cps.state.supported, false);
@@ -218,15 +218,14 @@ test('raw archive integrity, recovery excludes calibration, TX locks and custom 
   await link.close();
 });
 
-test('controller requires preview, auto-backs up before writes and verifies full readback', async () => {
+test('controller writes directly with backup and block readback', async () => {
   const { cps, port, downloads, storage } = await connected();
   await cps.read();
   const original = port.memory.slice();
   cps.editChannels([1, 1024], {power: 7, scanList: 24});
   cps.setSetting('backlightMax', 9);
   cps.setContacts([{id:'1A2B',name:'NEW'}]);
-  await assert.rejects(cps.write(), /预览/);
-  await cps.prepareWrite();
+
   assert.ok(cps.state.diff.some(item => item.label === 'CH 1 · 功率' && item.after === 'H'));
   await cps.write();
   assert.ok(port.writes.length);
@@ -244,15 +243,15 @@ test('controller requires preview, auto-backs up before writes and verifies full
 });
 
 test('write conflict, missing backup, partial serial disconnect and readback mismatch are visible', async t => {
-  await t.test('unrelated change invalidates prepared writes', async () => {
+  await t.test('unrelated change survives direct write', async () => {
     const { cps, port } = await connected();
     await cps.read();
     cps.editChannels([1], {power: 7});
     await cps.prepareWrite();
     port.memory[0xa127] = 0x42;
-    await assert.rejects(cps.write(), /发生变化/);
-    assert.equal(port.writes.length, 0);
-    assert.equal(cps.state.canWrite, false);
+    await cps.write();
+    assert.equal(port.memory[0xa127],0x42);
+    assert.equal(decodeChannel(port.memory,1).power,7);
     await cps.disconnect();
   });
   await t.test('missing local storage prevents a write', async () => {
@@ -331,8 +330,9 @@ test('delivery BIN checksum and model check, bundled font structure, LCD page la
   const firmware = await readFile(new URL('../../firmware/Dondji.fusion.bin', import.meta.url));
   assert.equal((await knownFirmware(file('Fusion.bin', firmware), 'UV-K1')).length, 113720);
   await assert.rejects(knownFirmware(file('Fusion.bin', firmware), 'UV-K6 V2'), /兼容/);
+  const release = {hash:await sha256(firmware),models:["UV-K1","UV-K6 V3"]};
   firmware[32] ^= 1;
-  await assert.rejects(knownFirmware(file('Fusion.bin', firmware), 'UV-K6 V3'), /SHA-256/);
+  await assert.rejects(knownFirmware(file('Fusion.bin', firmware), 'UV-K6 V3',release), /SHA-256/);
   const font = await readFile(new URL('../../fonts/cn_font.bin', import.meta.url));
   assert.equal((await loadFont(file('font.bin', font))).length, 205367);
   font[205366] = 3;
@@ -432,11 +432,11 @@ for (const [source, target] of [['Dev0.4','Dev0.5'], ['Dev0.5','Dev0.4']]) {
   });
 }
 
-test('reject mismatched discovery, marker, flags, locks and unknown versions', async () => {
-  const bad = fusionPort('Dev0.5');
+test('reject malformed layout, flags and locks', async () => {
+  const bad = fusionPort('Dev0.5'), malformed = fusionPort('Dev0.6');
   bad.memory[0xa158] ^= 1;
-  for (const port of [bad, fusionPort('Dev0.6'), new MockPort({version:'F4HWN Dev0.5'}),
-    new MockPort({bytes:fixture('Dev0.5')}), new MockPort({version:'F4HWN Dev0.5',bytes:fixture('Dev0.5'),locked:true})]) {
+  malformed.memory.fill(1,0xa160,0xa170);
+  for (const port of [bad, malformed, new MockPort({locked:true})]) {
     const {cps} = await connected(port);
     assert.equal(cps.state.supported, false);
     await assert.rejects(cps.read());
@@ -445,12 +445,12 @@ test('reject mismatched discovery, marker, flags, locks and unknown versions', a
   }
 });
 
-test('a switch between supported versions invalidates a pending write', async () => {
+test('a newly locked device invalidates a pending write', async () => {
   const {cps,port} = await connected(fusionPort('Dev0.5'));
   await cps.read();
   cps.editChannels([1],{name:'改名'});
   await cps.prepareWrite();
-  port.version = 'F4HWN Dev0.4';
+  port.locked = true;
   port.memory.set(fixture().subarray(0xa160,0xa170),0xa160);
   await assert.rejects(cps.write(), /重新连接/);
   assert.equal(port.writes.length,0);
@@ -458,14 +458,15 @@ test('a switch between supported versions invalidates a pending write', async ()
   await cps.disconnect();
 });
 
-test('Dev0.5 release identifiers, exact hash allowlist and complete bootloader transfer', async () => {
+test('Dev0.5 release identifiers, manifest SHA and complete bootloader transfer', async () => {
   const bin = await readFile(new URL('../../firmware/Dondji-Fusion-Dev0.5.bin',import.meta.url));
   assert.ok(bin.includes('UV-K5 Firmware, EGZUMER+F4HWN Dev0.5\r\n'));
   assert.ok(bin.includes('F4HWN Dev0.5\0'));
   const bytes = await knownFirmware(file('Fusion.bin',bin),'UV-K1');
   assert.equal(bytes.length,113720);
+  const release = {hash:await sha256(bin),models:["UV-K1","UV-K6 V3"]};
   bin[32] ^= 1;
-  await assert.rejects(knownFirmware(file('Fusion.bin',bin),'UV-K1'), /SHA-256/);
+  await assert.rejects(knownFirmware(file('Fusion.bin',bin),'UV-K1',release), /SHA-256/);
   const notice = new Uint8Array(32).fill(1,0,16);
   notice.set(new TextEncoder().encode('1.01'),16);
   const pages = [];
@@ -485,38 +486,13 @@ test('Dev0.5 release identifiers, exact hash allowlist and complete bootloader t
 });
 
 test('flash controller rejects tampering before handshake and programs both supplied releases', async () => {
-  class Loader extends MockPort {
-    async open(options) {
-      await super.open(options);
-      this.pages = [];
-      this.handshakes = 0;
-      const notice = new Uint8Array(32).fill(1,0,16);
-      notice.set(new TextEncoder().encode('1.01'),16);
-      this.timer = setInterval(() => this.deliver(0x0518,notice), 10);
-    }
-    accept({id,data}) {
-      if (id === 0x0530) {
-        if (++this.handshakes === 3) clearInterval(this.timer);
-        return;
-      }
-      assert.equal(id,0x0519);
-      assert.equal(this.handshakes,3);
-      assert.equal(view(data).getUint16(4,true),this.pages.length);
-      this.pages.push(data.slice(12));
-      this.deliver(0x051a,data.slice(0,8).fill(0,6));
-    }
-    async close() {
-      clearInterval(this.timer);
-      await super.close();
-    }
-  }
   for (const name of ['Dondji.fusion.bin','Dondji-Fusion-Dev0.5.bin']) {
     const bytes = await readFile(new URL('../../firmware/' + name, import.meta.url));
     const port = new Loader();
     const cps = createController({ serial: mockSerial(port),storage: memoryStorage() });
     const changed = Buffer.from(bytes);
     changed[0] ^= 1;
-    await assert.rejects(cps.flashFirmware(file(name,changed),'UV-K1'),/SHA-256/);
+    await assert.rejects(cps.flashFirmware(file(name,changed),'UV-K1',{hash:await sha256(bytes),models:['UV-K1']}),/SHA-256/);
     assert.equal(port.handshakes,0);
     assert.equal(port.pages.length,0);
     await cps.flashFirmware(file(name,bytes),'UV-K1');
@@ -526,40 +502,33 @@ test('flash controller rejects tampering before handshake and programs both supp
   }
 });
 
-test('configuration evidence is session-bound, separate from the flash allowlist and resource access', async () => {
-  const {cps,port} = await connected(fusionPort('Dev0.6'));
-  assert.equal(cps.state.supported,false);
-  assert.equal(cps.state.device.needsProof,true);
-  const reference = await readFile(new URL('../../firmware/Dondji-Fusion-Dev0.5.bin',import.meta.url));
-  const proof = () => file('metadata-only-fixture.bin',reference);
-  await assert.rejects(cps.verifyLayout(proof()),/串口版本/);
-  // Synthetic in-memory test input. Never sent to a bootloader or saved.
-  for (const offset of [102476,106956,113110]) reference.write('Dev0.6',offset);
-  reference[100] ^= 1;
-  await assert.rejects(cps.verifyLayout(proof()),/基线/);
-  assert.equal(cps.state.supported,false);
-  reference[100] ^= 1;
-  await assert.rejects(knownFirmware(proof(),'UV-K1'),/SHA-256/);
-  port.locked = true;
-  await assert.rejects(cps.verifyLayout(proof()),/锁定/);
-  port.locked = false;
-  port.memory[0xa158] ^= 1;
-  await assert.rejects(cps.verifyLayout(proof()),/存储/);
-  port.memory[0xa158] ^= 1;
-  await cps.verifyLayout(proof());
-  assert.equal(cps.state.supported,true);
-  await assert.rejects(cps.exportCalibration(),/仅允许配置/);
-  await assert.rejects(cps.readBootImage(),/仅允许配置/);
-  await cps.read();
-  cps.editChannels([1],{name:'验证'});
-  await cps.prepareWrite();
-  await cps.write();
-  assert.equal(decodeChannel(port.memory,1).name,'验证');
-  assert.equal(cps.state.diff.length,0);
-  await cps.disconnect();
+test('repeat writes then clone without manual reads across compatible versions',async()=>{
+  const ports=[fusionPort('Dev0.4'),fusionPort('Dev0.5.1'),new MockPort({version:'Other 1.0'})];
+  let index=0;
+  const cps=createController({serial:{requestPort:async()=>ports[index++]},storage:memoryStorage()});
   await cps.connect();
-  assert.equal(cps.state.supported,false);
-  await assert.rejects(cps.read());
+  await cps.read();
+  for (const name of ['ONE','TWO']) {
+    ports[0].commands.length=0;
+    cps.editChannels([1],{name});
+    await cps.write();
+    assert.equal(decodeChannel(ports[0].memory,1).name,name);
+    assert.ok(ports[0].commands.filter(c=>c===0x51f).length<50);
+  }
+  for (const port of ports.slice(1)) {
+    await cps.disconnect();
+    assert.equal(cps.state.channels[0].name,'TWO');
+    const protectedBytes=[0x10008,0xa172,0xa173,0xa150,0xa127];
+    for (const offset of protectedBytes) port.memory[offset]=index+10;
+    await cps.connect();
+    assert.equal(cps.state.device.version,port.version);
+    await cps.write();
+    assert.equal(decodeChannel(port.memory,1).name,'TWO');
+    for (const offset of protectedBytes) assert.equal(port.memory[offset],index+9,offset.toString(16));
+    const n=port.writes.length;
+    await cps.write();
+    assert.equal(port.writes.length,n);
+  }
   await cps.disconnect();
 });
 
@@ -570,5 +539,43 @@ test('membership edits commit atomically and preserve membership in all lists',a
   assert.equal(cps.state.diff.length,0);
   assert.equal(cps.state.channels[0].scanList,24);
   assert.equal(port.writes.length,0);
+  await cps.disconnect();
+});
+
+test('offline archive writes to first connection, preserving target MDC and TX lock',async()=>{
+  const {cps:source,downloads}=await connected();
+  await source.read();
+  source.setSetting('mdcId','1234');
+  source.editChannels([1],{name:'ARCHIVE',reverse:true});
+  await source.exportBackup();
+  await source.disconnect();
+  const port=fusionPort('Dev0.5.1');
+  port.memory.set([0x56,0x78],0xa172);
+  port.memory[12]|=64;
+  const cps=createController({serial:mockSerial(port),storage:memoryStorage()});
+  await cps.importBackup(file('offline.json',downloads.at(-1)[1]));
+  await cps.connect();
+  assert.ok(cps.state.cloning);
+  await cps.prepareWrite();
+  assert.ok(cps.state.cloning);
+  assert.equal(port.writes.length,0);
+  await cps.write();
+  assert.deepEqual([...port.memory.slice(0xa172,0xa174)],[0x56,0x78]);
+  const ch=decodeChannel(port.memory,1);
+  assert.equal(ch.name,'ARCHIVE');
+  assert.ok(ch.reverse && ch.txLock);
+  await cps.disconnect();
+});
+
+test('touched bytes changed externally stop the write, retry reloads target only',async()=>{
+  const {cps,port}=await connected();
+  await cps.read();
+  cps.editChannels([1],{name:'RETRY'});
+  port.memory[NAME_BASE]=0x41;
+  await assert.rejects(cps.write(),/已变化/);
+  assert.equal(port.writes.length,0);
+  assert.equal(cps.state.channels[0].name,'RETRY');
+  await cps.write();
+  assert.equal(decodeChannel(port.memory,1).name,'RETRY');
   await cps.disconnect();
 });

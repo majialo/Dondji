@@ -1,35 +1,31 @@
 # Fusion CPS 软件测试与真机验收
 
-桌面工作区基线 `1b0e2c24`。使用 Node.js 24.22.3、Chromium 156.0.8078.79 和 Playwright Core 1.62.1，在两个模拟版本上分别从网站根入口验证。两份 BIN 均为 113,720 字节。
+本轮基线 `b26f7fe0`。桌面端使用 Node.js 24、Chromium 和 Playwright Core。所有设备操作均在模拟串口及模拟 Bootloader 上运行。没有操作真机。
 
 | 版本 | 固件构建 | SHA-256 |
 | --- | --- | --- |
 | Dev0.4 | `7bc024e3` | `5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6` |
 | Dev0.5 | `4f8c22df` | `da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca` |
+| Dev0.5.1 | `ae3b0344` | `3db8dd786f13afaf462c96b5c0b8c9dbc2d5d2b80a38a814e3e0a4a00f41dbce` |
 
-Dev0.5 取自[交付目录](https://github.com/majialo/Dondji/tree/7a56c00b7a5bca1f4db94337877a6264ed440da7/docs/fusion/Dev0.5)。按交付构建日期从源码重建的固件与交付物逐字节一致。启动文本包含 `EGZUMER+F4HWN Dev0.5`，发现回复使用 `F4HWN Dev0.5`。两个构建的 App 源码一致。串口发现不能证明运行中的固件具有上述哈希。
+发布清单快照取自 dev 分支 `ad0b7fa3`。从本机提供的正式网页根入口进入，Chromium 通过实际 GitHub 请求读取清单并下载三个 BIN，摘要与仓库文件一致。测试环境中的代理证书未被 Chromium 默认信任，在线冒烟测试单独指定了代理公钥指纹。应用不覆盖浏览器证书策略。
 
-## 工作区独立验证
+## 软件回归
 
-[逐项审查与路径对比](NAVIGATION.md)记录了导航迁移、状态恢复和操作次数。独立测试在 1366×800 与 1920×1080 各执行 7 个工作流，涵盖连接及资源去重、导航与历史、跨页草稿、键鼠和冻结列、扫描成员、设置定位及 1,024 个已用信道。与底层测试及两版串口集成测试分别统计。通过 `FUSION_SHOTS` 可指定已有目录保存截图。
-
-## 软件测试结果
-
-| 检查 | 结果 |
+| 入口 | 范围 |
 | --- | --- |
-| Node 测试，包含嵌套用例 | 30 通过，0 失败，0 跳过 |
-| 双版本 | 双向恢复保留目标版本及校准，备份版本与标记不符、会话中切换版本、未知版本和异常构建选项均拦截。两版浏览器下载逐字节一致。模拟 Bootloader 分别确认全部 445 页，篡改文件在握手前被拒绝。 |
-| 协议 | CRC-16/XMODEM 固定向量、串口分包与同步、回复哨兵与错误 CRC、超时、断开、写入地址和状态均经模拟验证 |
-| 信道与全局 | 全部 1,024 槽位读取、24 个扫描列表及全部模式、六档功率、步进索引、10 Hz 精确频率、两种音码及中文名称、已映射可编辑全局与 VFO 字段均通过 |
-| 配置恢复与写入保护 | 自动备份、差异预览、逐块与完整读回、无备份禁止写入、写前冲突、部分写入、读回不符、保留位和保护区写入拦截均通过 |
-| 资源和刷机 | Fusion BIN 哈希和型号输入检查、模拟 Bootloader 握手和分页、字库结构与模拟写入、LCD 页与位序均通过 |
-| Chromium 集成 | 1366×800 和 1280×720 实测布局。通过正式页面和真实应用控制器验证模拟串口连接与读取、搜索、无效频率提示、写入预览与读回、Excel 导出及重新导入、扫描列表、通讯录、全局设置、主题、开机图转换及读写。0 个外部 HTTP 请求，0 个页面异常。 |
-| 入口与资源 | `docs/` 跳转至 `/cps/`。新页面同源模块加载成功，测试过程无缺失资源。仓库交付 BIN、字库和 PDF 继续使用原路径。 |
+| tests/*.test.mjs | 36 项，覆盖帧及断开、跨版本恢复、离线备份直写、目标专属数据、读回、写入中断与重试、固件结构、清单异常、网络和摘要失败 |
+| [tests/navigation.mjs](tests/navigation.mjs) | [工作区独立验证](NAVIGATION.md)，1366×800 与 1920×1080 各七组。检查状态保留、成员管理、设置跳转、入口唯一性、满表排序及冻结区域 |
+| tests/browser.mjs | Dev0.4、Dev0.5、Dev0.5.1 各自运行。连接、读配置、详情校验、取消预览后写入、XLSX、扫描、联系人、画面、设置、深浅色与布局 |
+| tests/workflows.mjs | 1600×900 站点入口，行内键盘移动、空槽、下拉和勾选、频差、Excel 矩形粘贴与失败回滚。两次直接写入后跨两个模拟目标克隆并检查保护数据 |
+| 同一脚本的固件流程 | 使用模拟清单从 Dev0.9、Dev0.10 刷新到 Dev1.0，每次一次 Markdown 请求。另用真实发布目录快照。比对下载摘要、所选版本和本地文件经模拟引导程序接收的有效载荷摘要 |
+
+第三方网络、硬件时序和设备重启持久性不会由离线用例覆盖。协议对常规回复仅提供固定结束字。程序检查回复结构、地址、状态及修改块读回，未改动的区域不会整份复读。
 
 ### 复现
 
 ```sh
-node --test docs/cps/tests/cps.test.mjs
+node --test docs/cps/tests/*.test.mjs
 ```
 
 浏览器测试需要已有的 Chromium 和 Playwright Core。安装测试依赖可放到仓库外，在运行本地服务器后执行：
@@ -40,9 +36,15 @@ export FUSION_PLAYWRIGHT_PATH=/tmp/fusion-cps-browser/node_modules/playwright-co
 node --test docs/cps/tests/navigation.mjs
 node docs/cps/tests/browser.mjs
 FUSION_MARKER=Dev0.5 node docs/cps/tests/browser.mjs
+FUSION_MARKER=Dev0.5.1 node docs/cps/tests/browser.mjs
+node --test docs/cps/tests/workflows.mjs
+# 可选，使用包含 README.md 和原始 BIN 的发布目录
+FUSION_RELEASE_DIR=/path/to/firmware node --test docs/cps/tests/workflows.mjs
+# 可选，直接联网请求 dev 发布清单和最新 BIN，设备仍为模拟串口
+FUSION_LIVE=1 node --test docs/cps/tests/workflows.mjs
 ```
 
-默认 Chromium 路径为 `/usr/bin/chromium`，可通过 `FUSION_CHROMIUM` 指定。测试通过浏览器拦截注入模拟串口，不要求登录、物理设备或公开站点。模拟回复遵循固件的 `FFFF` 结束校验。此测试无法保证在固件实际回传损坏数据且恰好通过字段、地址和完整读回检查时识别出所有传输错误。
+默认 Chromium 路径为 `/usr/bin/chromium`，可通过 `FUSION_CHROMIUM` 指定。测试通过浏览器拦截注入模拟串口，不要求登录、物理设备或公开站点。模拟回复遵循固件的 `FFFF` 结束校验。此测试无法保证在固件实际回传损坏数据且恰好通过字段、地址和改动块读回检查时识别出所有传输错误。
 
 ## 待真机验收
 
@@ -50,7 +52,7 @@ FUSION_MARKER=Dev0.5 node docs/cps/tests/browser.mjs
 
 | 操作 | 通过条件 | UV-K1 | UV-K6 V3 |
 | --- | --- | --- | --- |
-| USB 串口识别、连接、断开和重连 | 设备进入正常模式后返回 `F4HWN Dev0.4` 或 `F4HWN Dev0.5`，识别布局并且端口可释放。另测未知固件停留在身份查看。 | 待验收 | 待验收 |
+| USB 串口识别、连接、断开和重连 | 设备进入正常模式后显示实际版本，识别布局并且端口可释放。另测布局异常时拒绝读写。 | 待验收 | 待验收 |
 | 读取配置、独立校准备份 | 读出 1,024 个槽位与 512 B 本机校准，核对实际信道、频率、名称和全局选项。 | 待验收 | 待验收 |
 | 精确写频、功率及扫描 | 选测试槽验证偏离步进的 10 Hz 频点、UTF-8 名称、两种亚音。核对六档功率、列表 1/24/全部及繁忙锁，重启后读回。核对会话排除位在重启后复位。 | 待验收 | 待验收 |
 | 写入前备份与保护 | 完整读取前后配置和独立校准。校准、全局发射保护、目标槽 TX 锁及相邻记录保持一致。核对差异预览和备份导出。 | 待验收 | 待验收 |

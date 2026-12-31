@@ -156,7 +156,7 @@ export function editSetting(image, key, input) {
   }
 }
 
-export function restoreSettings(target, source) {
+export function restoreSettings(target, source, preserveIdentity = false) {
   const low = descriptors.find(field => field.key === 'backlightMin');
   const high = descriptors.find(field => field.key === 'backlightMax');
   const lowValue = getSetting(source, low);
@@ -167,7 +167,7 @@ export function restoreSettings(target, source) {
     writeSetting(target, high, highValue);
   }
   for (const field of descriptors) {
-    if (field === low || field === high || field.readonly) continue;
+    if (field === low || field === high || field.readonly || (preserveIdentity && field.key === 'mdcId')) continue;
     if (field.vfo !== undefined && (!decodeVfo(target, field.vfo).rx || !decodeVfo(source, field.vfo).rx)) continue;
     const value = getSetting(source, field);
     if (value === getSetting(target, field)) continue;

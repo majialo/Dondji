@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const marker = process.env.FUSION_MARKER || 'Dev0.4';
-assert.ok(['Dev0.4','Dev0.5'].includes(marker));
+assert.ok(['Dev0.4','Dev0.5','Dev0.5.1'].includes(marker));
 const runtime = process.env.FUSION_PLAYWRIGHT_PATH;
 const { chromium } = await import(runtime ? pathToFileURL(runtime) : 'playwright-core');
 const url = new URL('cps/', process.env.FUSION_TEST_URL || 'http://localhost:8765/');
@@ -59,9 +59,9 @@ try {
   await action('prepare').click();
   await page.getByRole('heading', { name: '写入预览' }).waitFor();
   await page.getByText('145.52668', { exact: true }).last().waitFor();
-  await page.locator('dialog input[type=checkbox]').check();
-  await page.getByRole('button', { name: '确认写入设备' }).click();
-  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await action('cancel').click();
+  await action('write').click();
+  await page.getByText(/个数据块读回一致/).first().waitFor();
   const programmed = await page.evaluate(() => window.verifyChannel(1));
   assert.equal(programmed.name, '中文写回');
   assert.equal(programmed.rx, '145.52668');
@@ -81,10 +81,7 @@ try {
   await action('page-contacts').click();
   await page.getByText('TEST1', { exact: true }).waitFor();
   await action('page-device').click();
-  for (const [label, path] of [['Dev0.5','Dondji-Fusion-Dev0.5.bin'],['Dev0.4','Dondji.fusion.bin']]) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('下载 ' + label,{exact:true}).click()]);
-    assert.deepEqual(await readFile(await download.path()), await readFile(new URL('../../firmware/' + path, import.meta.url)));
-  }
+  await action('releases').waitFor();
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
@@ -122,7 +119,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1280);
   assert.ok(await page.locator('main .scroll').evaluate(el => el.scrollWidth > el.clientWidth));
   await action('logs').click();
-  await page.locator('#logs').getByText('完整读回一致', { exact: false }).waitFor();
+  await page.locator('#logs').getByText('个数据块读回一致', { exact: false }).waitFor();
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(network, []);
   assert.deepEqual(missing, []);

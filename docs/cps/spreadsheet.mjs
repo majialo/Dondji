@@ -18,7 +18,7 @@ export function loadExcel() {
   return excel;
 }
 
-export function csvRows(text) {
+export function csvRows(text, separator = ',', preserveRows = false) {
   const rows = [];
   let row = [];
   let value = '';
@@ -26,14 +26,14 @@ export function csvRows(text) {
   let closed = false;
   const input = text.replace(/^\ufeff/, '');
   function cell() { row.push(value); value = ''; closed = false; }
-  function line() { cell(); if (row.some(item => item.trim() !== '')) rows.push(row); row = []; }
+  function line() { cell(); if (preserveRows || row.some(item => item.trim() !== '')) rows.push(row); row = []; }
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
     if (quoted) {
       if (c !== '"') value += c;
       else if (input[i + 1] === '"') { value += '"'; i++; }
       else { quoted = false; closed = true; }
-    } else if (c === ',') cell();
+    } else if (c === separator) cell();
     else if (c === '\r' || c === '\n') {
       line();
       if (c === '\r' && input[i + 1] === '\n') i++;
@@ -44,7 +44,7 @@ export function csvRows(text) {
     }
   }
   if (quoted) throw new Error('CSV 中有未闭合的引号');
-  line();
+  if (!preserveRows || value || row.length || closed) line();
   return rows;
 }
 

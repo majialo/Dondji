@@ -3,8 +3,6 @@ import { ascii, CHUNK, equal, hex, view } from './protocol.mjs';
 import { ATTR_BASE, CHANNEL_COUNT, channelFields, clearChannel, decodeChannel, editChannel, NAME_BASE } from './channels.mjs';
 import { decodeSettings, restoreSettings, settingWriteMasks } from './settings.mjs';
 
-// Discovery and SPI must agree. This check alone never authorizes a device.
-export const fusionIdentity = version => typeof version === 'string' && /^F4HWN Dev[0-9]\.[0-9]$/.test(version);
 export const CONFIG_LAYOUT = 'fusion-dev0.4-7bc024e3';
 export const CONTACT_BASE = 0x11000;
 export const CALIBRATION_BASE = 0x10000;
@@ -18,12 +16,21 @@ const editableFields = channelFields.filter(field => !field.readonly);
 export const emptyImage = () => new Uint8Array(CONFIG_SIZE).fill(255);
 
 
-export function matchesLayout(marker, flags, version) {
-  // 0xA160 is written by SETTINGS_InitEEPROM. 0xA158 is SETTINGS_WriteBuildOptions.
-  return fusionIdentity(version) && marker.length === 16 && 'F4HWN ' + ascii(marker) === version && flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
+// The version slot is informational. Check its encoding, not its contents.
+export function matchesLayout(marker, flags, contacts) {
+  const terminated = marker.length === 16 && marker.includes(0) && /^[ -~]{1,15}$/.test(ascii(marker));
+  const options = flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
+  const addressBook = contacts.length === 8 && (contacts.every(b => b === 255) ||
+    (equal(contacts.subarray(0,4), MAGIC) && contacts[4] === 1 && view(contacts).getUint16(6,true) <= 400));
+  return terminated && options && addressBook;
 }
 
-export async function readImage(radio, progress, version) {
+function validImage(image) {
+  return image.length === CONFIG_SIZE && matchesLayout(image.subarray(0xa160,0xa170),
+    image.subarray(0xa158,0xa15a), image.subarray(CONTACT_BASE,CONTACT_BASE+8));
+}
+
+export async function readImage(radio, progress) {
   const image = emptyImage();
   let completed = 0;
   const total = REGIONS.reduce((sum, region) => sum + region[1], 0);
@@ -31,7 +38,7 @@ export async function readImage(radio, progress, version) {
     image.set(await radio.read(address, length, written => progress(completed + written, total)), address);
     completed += length;
   }
-  if (!matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), version)) throw new Error('设备存储布局识别失败');
+  if (!validImage(image)) throw new Error('设备存储布局识别失败');
   return image;
 }
 
@@ -43,14 +50,14 @@ export async function sha256(bytes) {
 
 export async function exportImage(image) {
   const version = 'F4HWN ' + ascii(image.subarray(0xa160, 0xa170));
-  if (!matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), version)) throw new Error('无法识别备份来源版本');
+  if (!validImage(image)) throw new Error('无法识别备份来源版本');
   const regions = REGIONS.map(([address, size]) => ({ address, data: b64(image.subarray(address, address + size)) }));
   return JSON.stringify({ format: CONFIG_LAYOUT, version, created: new Date().toISOString(), sha256: await sha256(image), regions }, null, 2);
 }
 
 export async function importImage(text) {
   const archive = JSON.parse(text);
-  if (archive?.format !== CONFIG_LAYOUT || !fusionIdentity(archive.version) || archive.regions?.length !== REGIONS.length) {
+  if (archive?.format !== CONFIG_LAYOUT || typeof archive.version !== 'string' || archive.regions?.length !== REGIONS.length) {
     throw new Error('备份版本或配置布局不受支持');
   }
   const image = emptyImage();
@@ -61,7 +68,8 @@ export async function importImage(text) {
     if (data.length !== size) throw new Error('备份区域长度错误');
     image.set(data, address);
   });
-  if (await sha256(image) !== archive.sha256 || !matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), archive.version)) {
+  if (await sha256(image) !== archive.sha256 || !validImage(image) ||
+      archive.version !== 'F4HWN ' + ascii(image.subarray(0xa160,0xa170))) {
     throw new Error('备份完整性或设备布局校验失败');
   }
   return image;
@@ -111,7 +119,7 @@ export function channelValues(channel) {
   return Object.fromEntries(editableFields.filter(field => field.key !== 'offset').map(field => [field.key, channel[field.key]]));
 }
 
-export function restoreImage(live, source) {
+export function restoreImage(live, source, preserveIdentity = false) {
   const desired = live.slice();
   for (let id = 1; id <= CHANNEL_COUNT; id++) {
     const origin = decodeChannel(source, id);
@@ -123,12 +131,16 @@ export function restoreImage(live, source) {
         !equal(source.subarray(attr, attr + 2), desired.subarray(attr, attr + 2))) {
       if (origin.rx) {
         const values = channelValues(origin);
-        if (target.rx && values.rx === target.rx) delete values.rx;
+        if (target.rx) {
+          // Never normalize unrelated raw fields just because reserved bits differ.
+          if (values.rx === target.rx) delete values.rx;
+          if (values.tx === target.tx) delete values.tx;
+        }
         editChannel(desired, id, values);
       } else clearChannel(desired, id);
     }
   }
-  restoreSettings(desired, source);
+  restoreSettings(desired, source, preserveIdentity);
   const contacts = decodeContacts(source);
   if (JSON.stringify(contacts) !== JSON.stringify(decodeContacts(live))) encodeContacts(desired, contacts);
   return desired;
@@ -208,7 +220,7 @@ export function deltaChunks(baseline, edited, offset = 0) {
 
 export async function verifyAndWrite(radio, changes, onProgress) {
   for (const { address, data, before } of changes) {
-    if (!equal(before, await radio.readChunk(address, data.length))) throw new Error(`设备数据已变化：${hex(address)}。请重新读取并预览。`);
+    if (!equal(before, await radio.readChunk(address, data.length))) throw new Error(`设备数据已变化：${hex(address)}。请重试写入。`);
   }
   let completed = 0;
   for (const { address, data } of changes) {
@@ -216,7 +228,7 @@ export async function verifyAndWrite(radio, changes, onProgress) {
       await radio.writeChunk(address, data);
       onProgress(++completed, changes.length);
     } catch (cause) {
-      throw new Error(`写入中断。已校验 ${completed}/${changes.length} 块，${hex(address)} 状态未知。请重新连接并读取，设备数据可能只写入了一部分。`, { cause });
+      throw new Error(`写入中断。已校验 ${completed}/${changes.length} 块，${hex(address)} 状态未知。设备数据可能只写入了一部分，请检查连接后重试。`, { cause });
     }
   }
   for (const { address, data } of changes) {

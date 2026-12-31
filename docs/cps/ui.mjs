@@ -1,3 +1,6 @@
+import { parseMHz } from './channels.mjs'
+import { createGrid } from './grid.mjs'
+import { compareVersions, fetchManifest, fetchFirmware, inspectFirmware, models } from './releases.mjs'
 import { createController } from './controller.mjs'
 
 const cps = createController()
@@ -46,6 +49,7 @@ let rangeAnchor, cachedResults
 const selected = new Set()
 const resetSelection = () => {
   sectionIndex = 0
+  grid.reset()
   positions.clear()
   contactQuery = ''
   rangeAnchor = cachedResults = null
@@ -55,7 +59,7 @@ const resetSelection = () => {
   direction = 1
 }
 const ready = s => !!(s.connected && s.supported)
-const resourcesReady = s => ready(s) && !s.device.configurationOnly
+const resourcesReady = ready
 const connectButton = s => btn(s.connected ? 'disconnect' : 'connect', s.connected ? '断开连接' : '连接设备', !!(s.connected || s.canSerial), s.connected ? '' : 'primary', 'plug')
 const countUsed = s => s.channels?.filter(c => c.rx).length
 const countLabel = s => s.channels ? `${countUsed(s)} / ${s.channels.length} 个信道` : '未载入配置'
@@ -68,14 +72,13 @@ function devicePage(s) {
   const device = panel('设备信息','device',`
     <dl><dt>连接状态</dt><dd>${s.connected ? s.supported ? '已连接' : '设备未通过检查' : '未连接'}</dd>
     <dt>设备型号</dt><dd>${esc(s.device?.model || '待核对')}</dd>
-    <dt>固件版本</dt><dd>${esc(s.device?.version || '未读取')}</dd></dl>
+    <dt>固件版本</dt><dd>${esc(s.connected ? s.device?.version || '未读取' : '未连接')}</dd></dl>
     ${s.connected && s.device?.reason ? `<p class="${s.supported ? 'muted' : 'warn'}">${esc(s.device.reason)}</p>` : ''}
-    ${s.connected && s.device?.needsProof ? btn('verify-layout','选择本机固件核验布局…') : ''}
     ${s.capabilities.calibration ? `<div class="actions">${btn('calibration','导出校准数据',resourcesReady(s))}</div>` : ''}`)
   const backup = panel('配置备份','backup',`
     <dl><dt>配置来源</dt><dd>${esc(s.source || '尚未载入')}</dd>
     <dt>信道使用</dt><dd>${esc(countLabel(s))}</dd>
-    <dt>待写入变更</dt><dd>${s.channels ? s.diff.length + ' 项' : '无配置'}</dd></dl>
+    <dt>待写入变更</dt><dd>${s.cloning ? '克隆 · 可预览目标差异' : s.channels ? s.diff.length + ' 项' : '无配置'}</dd></dl>
     <div class="actions">${btn('backup-in','导入备份',true,'','read')}${btn('backup-out','导出备份',!!s.channels,'','write')}
     ${s.hasAutomaticBackup ? btn('automatic-out','导出自动备份') : ''}</div>`)
   return `<div class="stack"><div class="grid">${device}${backup}</div>
@@ -83,7 +86,7 @@ function devicePage(s) {
     <details id="help" class="panel"><summary>连接与使用帮助</summary><div class="steps">
     <div><b>连接并读取</b><p>使用写频线连接对讲机，在浏览器中选择相应的串口。</p></div>
     <div><b>备份并编辑</b><p>先导出原始备份。编辑信道、扫描列表和全局设置时，变更保留在本页。</p></div>
-    <div><b>核对并写入</b><p>预览变更，确认设备和配置无误。写入完成前请保持供电与连接。</p></div>
+    <div><b>写入或克隆</b><p>写入直接生效。换机后保留当前配置，连接目标机即可写入。请保持设备供电。</p></div>
     </div>
     <p>请在 HTTPS 或 localhost 下使用支持 Web Serial 的桌面版 Chrome 或 Edge。串口被占用时，关闭其他写频软件后重试。</p>
     <p><a href="../fusion/Fusion-Dev0.4.pdf" target="_blank" rel="noopener">打开 Dev0.4 使用手册 ↗</a></p></details>
@@ -114,7 +117,7 @@ function contactsPage(s) {
       <b id="contact-count"></b>
       <div class="spacer"></div>${btn('contacts-in','导入 CSV')}${btn('contacts-out','导出 CSV',!!s.contacts.length)}
       ${btn('add-contact','添加联系人',true,'primary')}</div>
-    <p class="toolbar">通讯录随配置一起保存。请通过「预览写入」核对变更并写入设备。</p>
+    <p class="toolbar">通讯录随配置一起保存。点击顶栏「写入设备」后生效。</p>
     <div class="scroll"><table><thead><tr><th>MDC ID</th><th>名称</th><th>操作</th></tr></thead>
       <tbody>${s.contacts.map((contact,index) => `<tr><td class="mono">${esc(contact.id)}</td><td>${esc(contact.name)}</td>
         <td>${btn('contact-' + index,'编辑',true,'link')}${btn('remove-' + index,'移除',true,'flat')}</td></tr>`).join('')}</tbody>
@@ -182,9 +185,44 @@ function selectionBar(visible = selected.size) {
     ${btn('swap','交换信道内容',n === 1 || n === 2)}
     ${btn('clear','清空信道',n > 0)}${btn('deselect','取消选择',n > 0,'link')}`
 }
+let hideOffset = false
+const grid = createGrid(main,cps,ids => {
+  if (cachedResults && !query && !usage && !list && order==='id') cachedResults.channels = cps.state.channels
+  else cachedResults = null
+  for (const id of ids) {
+    const row = main.querySelector(`tr[data-id="${id}"]`)
+    if (!row) continue
+    const channel = cps.state.channels[id-1]
+    for (const td of row.querySelectorAll('[data-cell]')) {
+      const field = cps.state.channelFields.find(f=>f.key===td.dataset.cell)
+      td.classList.remove('pending')
+      td.innerHTML = cellText(channel,field)
+    }
+  }
+  for (const group of cps.state.scanLists) {
+    const entry = $(`#filter-list option[value="${group.id}"]`)
+    if (entry) entry.textContent = `${group.id} · ${group.name} (${group.count})`
+  }
+  const count = $('.scan-context span')
+  if (count) count.textContent = scanSummary(cps.state)
+}, message => {
+  localError = message
+  $('#alerts').innerHTML = message ? `<div class="error" role="alert">${esc(message)}</div>` : ''
+})
+function scanSummary(s) {
+  const group = s.scanLists.find(g=>g.id===+list)
+  const members = s.channels.filter(c=>c.rx && [group.id,25].includes(+c.scanList))
+  return `共 ${members.length} 个信道，${group.count} 个参与扫描`
+}
+function cellText(c,f) {
+  if (!c.rx) return f.key==='name' ? '<small>空信道</small>' : ''
+  if (f.key==='offset' && +c.offset>0) return '+' + esc(c.offset)
+  if (f.type==='checkbox') return c[f.key] ? '☑ 开' : '☐ 关'
+  return esc(display(f,c[f.key]))
+}
 function channelTable(s) {
   const rows = filtered(s)
-  const columns = s.channelFields.filter(f => f.key !== 'id')
+  const columns = s.channelFields.filter(f => f.key !== 'id' && !(hideOffset && f.key==='offset'))
   if (list) {
     const rank = key => key === 'name' ? 0 : ['scanList','scanExcluded'].includes(key) ? 1 : 2
     columns.sort((a,b) => rank(a.key) - rank(b.key))
@@ -196,17 +234,16 @@ function channelTable(s) {
     <tbody>${rows.map(c => `<tr data-id="${c.id}" class="${selected.has(c.id) ? 'selected' : ''}">
       <td><input aria-label="选择信道 ${c.id}" type="checkbox" data-select="${c.id}" ${selected.has(c.id) ? 'checked' : ''}></td>
       <td>${btn('edit-' + c.id,String(c.id).padStart(3,'0'),true,'link mono')}</td>
-      ${c.rx ? columns.map(f => `<td class="${['rx','tx','offset'].includes(f.key) ? 'mono' : ''}">${esc(display(f,c[f.key]))}</td>`).join('')
-        : `<td><small>空信道</small></td><td colspan="${columns.length-1}"></td>`}</tr>`).join('')}</tbody></table>
+      ${columns.map(f => `<td data-cell="${f.key}" ${f.readonly ? 'aria-readonly="true"' : 'tabindex="-1"'} class="${['rx','tx','offset'].includes(f.key) ? 'mono' : ''}">${cellText(c,f)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${rows.length ? '' : '<p class="empty">没有符合条件的信道</p>'}</div>
-    <div class="toolbar row"><small>显示 ${rows.length} / ${s.channels.length} 个信道</small><small class="spacer">/ 搜索 · ↑ ↓ 移动 · Shift 多选 · 空格勾选 · Enter 编辑</small></div>`
+    <div class="toolbar row"><small>显示 ${rows.length} / ${s.channels.length} 个信道</small><small class="spacer">单击编辑 · Tab 横移 · Enter 下移 · Esc 取消 · 编号打开详情</small></div>`
 }
 // The controller replaces the channel array on every configuration edit.
-// Reuse the last table across workspace switches and theme/log updates only.
+// Inline edits patch the default grid directly. Filtered and sorted grids rebuild on the next render.
 function mountResults(s) {
   const container = $('#results')
   if (!container) return
-  const key = JSON.stringify([order,direction,list,usage,query])
+  const key = JSON.stringify([order,direction,list,usage,query,hideOffset])
   if (cachedResults?.channels === s.channels && cachedResults.key === key) {
     container.replaceWith(cachedResults.node)
   } else {
@@ -232,26 +269,75 @@ function updateSelection() {
 function channelsPage(s) {
   if (!s.channels) return empty()
   const group = s.scanLists.find(g => g.id === +list)
-  const members = group && s.channels.filter(c => c.rx && [group.id,25].includes(+c.scanList))
   const groups = [{id:0,name:'关闭'},...s.scanLists,{id:25,name:'全部列表'}]
   return `<section class="panel table-panel">
     <div class="row toolbar"><input type="search" id="query" aria-label="搜索信道" placeholder="/ 搜索编号、名称或频率" value="${esc(query)}">
     <select id="usage" aria-label="使用状态">${option('','全部信道',usage)}${option('used','已使用',usage)}${option('empty','空信道',usage)}</select>
     <select id="filter-list" aria-label="扫描列表">${option('','扫描列表 · 不限',list)}${groups.map(g => option(g.id,`${g.id} · ${g.name}${g.count == null ? '' : ' (' + g.count + ')'}`,list)).join('')}</select>
-    ${btn('reset','重置筛选',Boolean(query || list || usage),'link')}</div>
+    ${btn('reset','重置筛选',Boolean(query || list || usage),'link')}
+    <label class="spacer"><input type="checkbox" id="offset-visible" ${hideOffset ? '' : 'checked'}>显示频差</label></div>
     ${group ? `<div class="row toolbar scan-context">${icon('scans')}
-      <span>共 ${members.length} 个信道，${group.count} 个参与扫描</span>
+      <span>${scanSummary(s)}</span>
       ${btn('rename','重命名')}${btn('members','管理成员',true,'primary')}</div>` : ''}
     <div class="row toolbar" id="selection">${selectionBar()}</div>
     <div id="results"></div></section>`
 }
+let releases = [], chosen = '', fetching = false, releaseStatus = ''
+const currentRelease = () => releases.find(r=>r.version===chosen)
+function releasePanel(s) {
+  const item = currentRelease()
+  const current = s.connected && s.device?.version.match(/Dev[0-9.]+/)?.[0]
+  const update = current && item && compareVersions(releases[0].version,current)>0
+  const flashable = !s.connected && s.canSerial && s.capabilities.firmware && !fetching
+  return panel('固件升级','tools',`
+    <div class="row">${btn('releases',fetching ? '获取中…' : '获取固件列表',!fetching)}
+      ${item ? `<select id="release" aria-label="发布版本" ${fetching ? 'disabled' : ''}>${releases.map((r,i)=>option(r.version,r.version+(i===0?' · 最新':''),chosen)).join('')}</select>` : ''}
+      ${update ? `<span class="ok">可更新至 ${esc(releases[0].version)}</span>` : ''}</div>
+    ${item ? `<div class="release-info"><b>${esc(item.version)} · ${esc(item.date)}</b>
+      <small>${esc(item.models.join(' / '))} · ${esc(item.commit.slice(0,8))}</small>
+      <p id="release-notes">${esc(item.notes)}</p><small>SHA-256 · ${esc(item.hash)}</small></div>` : ''}
+    ${releaseStatus ? `<div role="status">${esc(releaseStatus)}</div>` : ''}
+    <div class="actions">${item ? btn('download-release','下载所选固件',!fetching)+btn('flash-release','刷写所选固件',flashable,'primary') : ''}
+    ${s.capabilities.firmware ? btn('flash','本地 BIN…',flashable) : ''}</div>
+    <small>${s.connected ? '刷写前请在顶栏断开连接。' : ''}请先备份配置并核对机身标签，进入 Bootloader 后再选择串口。升级期间禁止断电。</small>`)
+}
+
+async function loadRelease(action) {
+  if (fetching) return
+  const item = currentRelease()
+  const loading = action==='releases'
+  fetching = true
+  releaseStatus = loading ? '正在读取 GitHub 发布清单…' : '正在下载并校验固件…'
+  render(cps.state)
+  try {
+    if (loading) {
+      releases = await fetchManifest()
+      chosen = releases[0].version
+      releaseStatus = ''
+    } else {
+      const file = await fetchFirmware(item)
+      if (action==='download-release') {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(file)
+        link.download = item.file
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+      } else if (page==='device' && !dialog.open && !cps.state.connected && !cps.state.busy) {
+        await firmware(file,item)
+      }
+      releaseStatus = `${item.version} SHA-256 校验通过`
+    }
+  } catch (error) {
+    if (loading) { releases = []; chosen = '' }
+    releaseStatus = error.message
+  } finally {
+    fetching = false
+    if (page==='device') render(cps.state)
+  }
+}
 function toolsPage(s) {
-  const {firmware,font,bootImage} = s.capabilities
-  const upgrade = panel('固件升级','tools',`
-    <p>请核对机身标签并备份配置。进入 Bootloader 模式后重新选择串口，升级期间禁止断电。升级后请先重启并重新读取配置，核对锁键、菜单锁及反色设置。</p>
-    <div class="actions"><a href="../firmware/Dondji-Fusion-Dev0.5.bin" download>下载 Dev0.5</a>
-    <a href="../firmware/Dondji.fusion.bin" download>下载 Dev0.4</a>
-    ${firmware ? s.connected ? '<small>请先在顶栏断开连接，再选择固件。</small>' : btn('flash','选择固件…',!!s.canSerial) : '<small>当前不可升级</small>'}</div>`)
+  const {font,bootImage} = s.capabilities
+  const upgrade = releasePanel(s)
   const fonts = panel('中文字库','backup',`
     <p>请确认设备与字库兼容，写入时保持连接。</p>
     <div class="actions"><a href="../fonts/cn_font.bin" download>下载中文字库</a>
@@ -261,7 +347,7 @@ function toolsPage(s) {
     ${bootPreview ? `<img class="boot" src="${esc(bootPreview.url)}" alt="开机画面预览">` : ''}
     <div class="actions">${btn('boot-read','读取画面',resourcesReady(s))}${btn('boot-preview','选择图片…')}
     ${btn('boot-write','写入画面',resourcesReady(s) && !!bootPreview?.local,'primary')}</div>`) : ''
-  return `<div class="grid">${upgrade}${fonts}${boot}</div>`
+  return `<div class="grid maintenance">${upgrade}<div class="stack">${fonts}${boot}</div></div>`
 }
 
 // Preserve focus and ongoing pointer clicks when a setting is committed on blur.
@@ -294,9 +380,9 @@ function render(s) {
   const connected = s.connected ? s.supported ? 'ok' : 'warn' : 'muted'
   const nextTheme = theme === 'light' ? 'dark' : 'light'
   const header = `<span class="status ${connected}">${s.connected ? s.supported ? '已连接' : '未验证' : '未连接'}</span>
-    <span class="muted truncate">${esc(s.device?.version || '')}</span>
+    <span class="muted truncate">${esc(s.connected ? s.device?.version || '' : '')}</span>
     <div class="spacer"></div>${connectButton(s)}
-    ${btn('read','读取配置',ready(s),'','read')}${btn('prepare','预览写入',false,'','write')}
+    ${btn('read','读取配置',ready(s),'','read')}${btn('prepare','差异预览',false)}${btn('write','写入设备',false,'primary','write')}
     <button class="flat" data-action="theme" aria-label="切换到${nextTheme === 'dark' ? '深' : '浅'}色模式">${icon(nextTheme)}</button>`
   if (previousHeader !== header) {
     $('header').innerHTML = header
@@ -304,7 +390,8 @@ function render(s) {
   }
   const prepare = $('header [data-action=prepare]')
   prepare.disabled = !s.canWrite
-  prepare.classList.toggle('primary',s.canWrite)
+  $('header [data-action=write]').disabled = !s.canWrite
+  $('header [data-action=write]').textContent = s.cloning ? '写入设备（克隆）' : '写入设备'
   const busy = s.busy
   const error = localError || s.error
   const progress = busy ? `<div class="row" role="status">${esc(busy.label)}
@@ -319,13 +406,14 @@ function render(s) {
     $('dialog button[type=submit]').disabled = !!busy
     $('dialog button[data-action=cancel]').disabled = !!busy
   }
-  if (!busy && !syncSettings(s)) {
+  if (!busy && !grid.committing && !syncSettings(s)) {
     const [top,x,y] = positions.get(page) || [0,0,0]
     const files = page === 'channels' && s.channels ? `<div class="actions">
       ${btn('channels-in','导入文件')}${btn('csv','导出 CSV')}${s.capabilities.excel ? btn('xlsx','导出 Excel') : ''}</div>` : ''
     main.innerHTML = `<div class="title"><h1>${pages[page]}</h1>${files}</div>${views[page](s)}`
     for (const details of main.querySelectorAll('details')) details.open = expanded.has(details.id)
     mountResults(s)
+    grid.restore()
     if ($('#contact-query')) filterContacts()
     main.scrollTop = top
     $('main .scroll')?.scrollTo(x,y)
@@ -335,7 +423,7 @@ function render(s) {
   const last = s.logs.at(-1)
   $('footer').innerHTML = `<div class="row">${btn('logs',`操作日志 (${s.logs.length}) ${logsOpen ? '⌄' : '⌃'}`,true,'flat','log')}
     <span class="truncate muted">${esc(last?.message)}</span>
-    <strong role="status" class="spacer ${s.diff.length ? 'warn' : 'muted'}">${s.diff.length ? s.diff.length + ' 项变更' : s.channels ? '无变更' : '未载入配置'}</strong></div>
+    <strong role="status" class="spacer ${s.diff.length ? 'warn' : 'muted'}">${s.diff.length ? s.diff.length + ' 项变更' : s.cloning ? '待克隆' : s.channels ? '无变更' : '未载入配置'}</strong></div>
     ${logsOpen ? `<div id="logs">${s.logs.map(l => `<div class="${esc(l.level)}"><time>${esc(l.time)}</time><span>${esc(l.message)}</span></div>`).join('') || '暂无操作记录'}</div>` : ''}`
   if (logsOpen) $('#logs').scrollTop = $('#logs').scrollHeight
 }
@@ -391,7 +479,7 @@ function edit(ids) {
   const info = batch ? `<p>仅修改勾选的字段。初始值来自信道 ${first.id}。目标编号为 ${ids.join('、')}。</p>` : ''
   modal(batch ? `批量编辑 · ${ids.length} 个信道` : `编辑信道 ${first.id}`, `
     ${info}<div class="fields">${fields.map((f,i) => inputField(f,first[f.key],`c${i}`,batch)).join('')}</div>
-    <p>频率与频差以 MHz 为单位。发射频率和频差任选一项修改。CTCSS 示例为 67.0，DCS 示例为 023。</p>`,
+    <p>频率单位 MHz，频差由收发频率自动计算。CTCSS 示例为 67.0，DCS 示例为 023。</p>`,
     '应用到配置',async () => {
       const patch = {}
       fields.forEach((f,i) => {
@@ -404,27 +492,38 @@ function edit(ids) {
       await cps.editChannels(ids,patch)
     })
   fields.forEach((f,i) => initial.set(f.key,fieldValue($('#c' + i),f)))
+  if (!batch) {
+    const rx = $('dialog [data-field=rx]'), tx = $('dialog [data-field=tx]')
+    const offset = $('dialog [data-field=offset]')
+    const update = () => {
+      try {
+        const delta = parseMHz(tx.value || (first.tx || rx.value)) - parseMHz(rx.value)
+        offset.value = (delta>0 ? '+' : '') + (delta/100000).toFixed(5)
+      } catch { offset.value = '' }
+    }
+    rx.oninput = tx.oninput = update
+    update()
+  }
 }
 async function previewWrite() {
-  await cps.prepareWrite()
-  const s = cps.state
-  if (s.error) return
-  if (!s.canWrite || !s.diff.length) throw Error('没有可写入的变更。')
+  const diff = await cps.prepareWrite()
   modal('写入预览',`
-    <p>固件 ${esc(s.device?.version)} · ${esc(s.source)} · 共 ${s.diff.length} 项变更</p>
-    <div class="scroll"><table><thead><tr><th>项目</th><th>原值</th><th>写入值</th></tr></thead>
-    <tbody>${s.diff.map(d => `<tr><td>${esc(d.label)}</td><td>${esc(d.before)}</td><td>${esc(d.after)}</td></tr>`).join('')}</tbody></table></div>
-    <label><input type="checkbox" required>我已核对设备和以上变更，确认写入。写入期间将保持供电与连接。</label>`,
-    '确认写入设备',() => cps.write(),true)
+    <p>${esc(cps.state.device.version)} · 目标机可编辑字段共 ${diff.length} 项变更</p>
+    <div class="scroll"><table><thead><tr><th>项目</th><th>目标机</th><th>写入值</th></tr></thead>
+    <tbody>${diff.map(d => `<tr><td>${esc(d.label)}</td><td>${esc(d.before)}</td><td>${esc(d.after)}</td></tr>`).join('')}</tbody></table></div>`,
+    '写入设备',() => cps.write(),true)
 }
-function firmware(file) {
-  const models = ['UV-K1','UV-K5(8) V3','UV-K6 V3']
+async function firmware(file,release) {
+  const {hash} = await inspectFirmware(file,release)
+  const compatible = release?.models ?? models
   modal('确认固件升级',`
     <p>${esc(file.name)} · ${file.size} 字节</p>
-    <label>机身型号<select id="model" required><option value="">请选择机身标签上的型号</option>${models.map(m => option(m,m)).join('')}</select></label>
+    <p class="mono">SHA-256 · ${esc(hash)}</p>
+    <p>${release ? '已匹配发布清单' : '本地文件未匹配发布清单，请自行核对来源及摘要。'}</p>
+    <label>机身型号<select id="model" required><option value="">请选择机身标签上的型号</option>${compatible.map(m => option(m,m)).join('')}</select></label>
     <p class="warn">串口无法自动核对机身型号。型号或固件错误、升级中断均可能导致设备无法启动。</p>
     <label><input type="checkbox" required>我已核对机型和固件，设备已进入 Bootloader 模式。</label>`,
-    '选择串口并升级',() => cps.flashFirmware(file,$('#model').value),true)
+    '选择串口并升级',() => cps.flashFirmware(file,$('#model').value,release),true)
 }
 function manageMembers(s, listId) {
   const active = s.channels.filter(c => c.rx)
@@ -477,7 +576,7 @@ function navigate(next, push = true) {
 
 history.replaceState({workspace:page},'')
 window.addEventListener('popstate',event => {
-  if (dialog.open || cps.state.busy) {
+  if (dialog.open || cps.state.busy || !grid.valid()) {
     history.pushState({workspace:page},'')
     if (!cps.state.busy) dialog.close()
     return
@@ -555,6 +654,7 @@ async function handle(action) {
     case 'disconnect': return cps.disconnect()
     case 'read': return replaceConfig(() => cps.read())
     case 'prepare': return previewWrite()
+    case 'write': return cps.write()
     case 'backup-in': return choose('.json',file => replaceConfig(() => cps.importBackup(file)))
     case 'automatic-out': return cps.exportAutomaticBackup()
     case 'backup-out': return cps.exportBackup()
@@ -578,7 +678,7 @@ async function handle(action) {
         <label>将信道 ${ids[0]} 与以下信道交换
           <input id="swap-target" type="number" min="1" max="${s.channels.length}" value="${ids[1] ?? ''}" required>
         </label>
-        <p>两条信道的配置将互换，发射锁定状态保留在原槽位。请在「预览写入」中核对交换结果。</p>`,
+        <p>两条信道的配置将互换，发射锁定状态保留在原槽位。可通过「差异预览」核对交换结果。</p>`,
         '确认交换',() => {
           const to = +$('#swap-target').value
           if (ids[0] === to) throw Error('请选择不同的目标信道。')
@@ -600,8 +700,8 @@ async function handle(action) {
       return modal('重命名本地列表 ' + group.id,`<label>列表名称<input id="rename" value="${esc(group.name)}" required></label>`,
         '保存名称',() => cps.renameScanList(group.id,$('#rename').value))
     case 'members': return manageMembers(s,group.id)
-    case 'verify-layout': return choose('.bin',file => cps.verifyLayout(file))
-    case 'flash': return choose('.bin',firmware)
+    case 'releases': case 'download-release': case 'flash-release': return loadRelease(action)
+    case 'flash': return choose('.bin',file => firmware(file,releases.find(r=>r.file===file.name)))
     case 'font': return choose('.bin',file =>
       confirmChange('确认写入字库',`将使用 ${file.name} 覆盖设备字库。请确认文件与设备匹配，并保持供电与连接。`,() => cps.writeFont(file)))
     case 'boot-preview': return choose('image/png,image/jpeg,image/bmp',async file => {
@@ -619,7 +719,8 @@ async function handle(action) {
 document.addEventListener('click',event => {
   if (event.target.matches('[data-group]')) return jumpTo(+event.target.dataset.group)
   const action = event.target.closest('[data-action]')?.dataset.action
-  if (['read','prepare'].includes(action) && main.querySelector('[data-draft]:invalid')) {
+  if (action && !dialog.open && !grid.valid()) return
+  if (['read','prepare','write'].includes(action) && main.querySelector('[data-draft]:invalid')) {
     main.querySelector('[data-draft]:invalid').reportValidity()
     return
   }
@@ -693,10 +794,6 @@ document.addEventListener('keydown',event => {
   else if (rect.bottom > bottom) viewport.scrollTop += rect.bottom - bottom
 })
 
-main.addEventListener('dblclick',event => {
-  const row = event.target.closest('tr[data-id]')
-  if (row && !event.target.closest('button,input')) edit([+row.dataset.id])
-})
 main.addEventListener('input',event => {
   if (event.target.dataset.field) event.target.dataset.draft = 'true'
   if (event.target.id === 'contact-query') {
@@ -714,6 +811,15 @@ main.addEventListener('input',event => {
 main.addEventListener('change',event => {
   const input = event.target
   const s = cps.state
+  if (input.id==='release') {
+    chosen = input.value
+    releaseStatus = ''
+    return render(s)
+  }
+  if (input.id==='offset-visible') {
+    hideOffset = !input.checked
+    return render(s)
+  }
   if (input.dataset.select) {
     if (input.checked) selected.add(+input.dataset.select)
     else selected.delete(+input.dataset.select)
@@ -758,7 +864,7 @@ dialog.addEventListener('submit',event => {
   })
 })
 window.addEventListener('beforeunload',event => {
-  if (cps.state.busy || cps.state.diff.length || main.querySelector('[data-draft]')) {
+  if (grid.dirty || cps.state.busy || cps.state.diff.length || main.querySelector('[data-draft]')) {
     event.preventDefault()
     event.returnValue = true
   }

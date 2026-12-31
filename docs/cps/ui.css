@@ -160,3 +160,17 @@ main[data-page=settings] .panel:has(h2:focus) { border-color:var(--blue) }
 #results>.toolbar { padding-block:5px; background:var(--sub) }
 #selection:not(:empty) { padding-block:4px }
 #selection button { min-height:27px }
+
+/* One inline editor, with dimensions independent of the active control. */
+#channels [data-cell] { position:relative; cursor:text; min-width:76px }
+#channels [data-cell=name] { position:sticky; min-width:142px }
+#channels [aria-readonly] { color:var(--muted); cursor:default; background:var(--sub) }
+#channels [data-cell]:hover:not([aria-readonly]),#channels .editing { box-shadow:inset 0 0 0 2px var(--blue); background:var(--soft) }
+#channels td.editing :is(input,select) { position:absolute; inset:1px; width:calc(100% - 2px); height:calc(100% - 2px); min-height:0; border:0; outline:0; border-radius:0; padding:0 6px; font:inherit }
+#channels td.editing input[type=checkbox] { width:17px; height:17px; margin:auto }
+#channels .pending { color:var(--warn); font-style:italic }
+#channels [data-cell=rx],#channels [data-cell=tx],#channels [data-cell=offset] { min-width:116px }
+#channels [data-cell=step] { min-width:109px }
+main[data-page=device] .maintenance.grid:nth-child(2) { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) }
+.release-info { display:grid; gap:6px; overflow-wrap:anywhere }
+#release-notes { white-space:pre-line; max-height:200px; overflow:auto; font-size:13px }

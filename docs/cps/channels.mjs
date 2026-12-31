@@ -20,7 +20,7 @@ export const channelFields = [
   { key: 'name', label: '名称', type: 'text' },
   { key: 'rx', label: '接收频率 (MHz)', type: 'text' },
   { key: 'tx', label: '发射频率 (MHz)', type: 'text' },
-  { key: 'offset', label: '有符号频差 (MHz)', type: 'text' },
+  { key: 'offset', label: '频差 (MHz)', type: 'text', readonly: true },
   { key: 'modulation', label: '调制', type: 'select', options: modulations },
   { key: 'bandwidth', label: '带宽', type: 'select', options: bandwidths },
   { key: 'step', label: '步进', type: 'select', options: steps },
@@ -141,7 +141,7 @@ export function editChannel(image, id, patch) {
   const newChannel = !before.rx;
   for (const [key, value] of Object.entries(patch)) {
     const field = channelFields.find(field => field.key === key);
-    if (!field || field.readonly) throw new Error(`不可修改信道字段：${key}`);
+    if (!field || (field.readonly && key !== 'offset')) throw new Error(`不可修改信道字段：${key}`);
     const normalized = normalize(field, value);
     if (normalized !== before[key] || newChannel || key === 'tx' || key === 'offset') next[key] = normalized;
   }
@@ -159,8 +159,9 @@ export function editChannel(image, id, patch) {
   if (next.rx !== undefined || next.tx !== undefined || next.offset !== undefined) {
     const rx = parseMHz(next.rx ?? before.rx);
     if (!validFrequency(rx)) throw new Error('接收频率超出 Fusion 接收范围（18–<630 或 760–1300 MHz）');
-    const offset = next.offset !== undefined && next.offset !== '' ? parseMHz(next.offset, true) : (before.offset ? parseMHz(before.offset, true) : 0);
-    const tx = next.tx === undefined || next.tx === '' ? rx + offset : parseMHz(next.tx);
+    // Legacy imports alone may supply a signed offset. Otherwise RX and TX are independent endpoints.
+    const offset = next.offset ? parseMHz(next.offset, true) : 0;
+    const tx = next.tx ? parseMHz(next.tx) : next.offset ? rx + offset : before.tx ? parseMHz(before.tx) : rx;
     if (next.tx && next.offset && tx - rx !== offset) throw new Error('发射频率与频差不一致');
     if (!validFrequency(tx) || Math.abs(tx - rx) >= 100000000) throw new Error('发射频率或频差超出存储范围');
     const dv = view(record);
@@ -185,6 +186,7 @@ export function editChannel(image, id, patch) {
     if (!(typeKey in next) && !(valueKey in next)) continue;
     const type = next[typeKey] ?? before[typeKey];
     let tone = String(next[valueKey] ?? (typeKey in next ? '' : before[valueKey])).trim();
+    if (type && !tone && typeKey in next && !(valueKey in next)) tone = tones[type][0];
     if (type === 1 && tone && /^\d{2,3}(\.\d)?$/.test(tone)) tone = Number(tone).toFixed(1);
     if (type >= 2 && tone && /^[0-7]{1,3}$/.test(tone)) tone = tone.padStart(3, '0');
     const index = type === 0 ? 0 : tones[type].indexOf(tone);

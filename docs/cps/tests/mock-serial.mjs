@@ -96,3 +96,29 @@ export function memoryStorage() {
 export function assertConfigRanges(address, length) {
   return REGIONS.some(([base, size]) => address >= base && address + length <= base + size);
 }
+
+export class Loader extends MockPort {
+  async open(options) {
+    await super.open(options);
+    this.pages = [];
+    this.handshakes = 0;
+    const notice = new Uint8Array(32).fill(1,0,16);
+    notice.set(new TextEncoder().encode('1.01'),16);
+    this.timer = setInterval(() => this.deliver(0x0518,notice), 10);
+  }
+  accept({id,data}) {
+    if (id === 0x0530) {
+      if (++this.handshakes === 3) clearInterval(this.timer);
+      return;
+    }
+    if (id!==0x0519) throw Error("unexpected page");
+    if (this.handshakes!==3) throw Error("missing handshake");
+    if (view(data).getUint16(4,true)!==this.pages.length) throw Error("page order");
+    this.pages.push(data.slice(12));
+    this.deliver(0x051a,data.slice(0,8).fill(0,6));
+  }
+  async close() {
+    clearInterval(this.timer);
+    await super.close();
+  }
+}

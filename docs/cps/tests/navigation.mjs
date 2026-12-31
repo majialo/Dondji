@@ -55,14 +55,14 @@ for (const [width,height] of [[1366,800],[1920,1080]]) {
       await click('connect');
       await page.waitForSelector('header .ok');
       assert.equal(await action('disconnect').count(),1);
-      assert.equal(await action('flash').count(),0);
+      assert.ok(await action('flash').isDisabled());
       assert.equal(await action('read').count(),1);
       await click('read');
       await page.getByText('2 / 1024 个信道',{exact:true}).waitFor();
       for (const id of ['backup-in','backup-out','calibration','boot-read','boot-preview','boot-write','font']) {
         assert.equal(await action(id).count(),1,id);
       }
-      assert.equal(await page.locator('a[download]').count(),3);
+      assert.equal(await page.locator('a[download]').count(),1);
       await shot('device');
     });
     await t.test('four destinations, native back/forward and persistent contact search',async()=>{
