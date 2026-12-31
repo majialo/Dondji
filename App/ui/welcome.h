@@ -38,9 +38,11 @@
 #ifndef UI_WELCOME_H
 #define UI_WELCOME_H
 
+#include <stdbool.h>
+
 void UI_DisplayReleaseKeys(void);
 void UI_DisplaySideKeyError(void);
-void UI_DisplayWelcome(void);
+bool UI_DisplayWelcome(void);
 
 #endif
 

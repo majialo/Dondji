@@ -117,7 +117,6 @@ enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    uint8_t       gSetting_set_pwr = 1;
     bool          gSetting_set_ptt = 0;
     uint8_t       gSetting_set_tot = 0;
     uint8_t       gSetting_set_ctr = 10;
@@ -157,9 +156,7 @@ enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
 #ifdef ENABLE_AUDIO_BAR
     uint8_t       gSetting_mic_bar_display = MIC_BAR_DISPLAY_OFF;
 #endif
-uint8_t           gSetting_boot_hint;
 uint8_t           gSetting_boot_sound;
-uint8_t           gSetting_breath_led;
 bool              gSetting_live_DTMF_decoder;
 uint8_t           gSetting_battery_text;
 
@@ -196,7 +193,6 @@ bool              gDualWatchActive           = false;
 volatile uint8_t  gSerialConfigCountDown_500ms;
 
 volatile bool     gNextTimeslice_500ms;
-volatile uint8_t  gBreathBeat500ms;
 
 volatile uint16_t gTxTimerCountdown_500ms;
 volatile bool     gTxTimeoutReached;

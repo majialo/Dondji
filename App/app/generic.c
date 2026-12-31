@@ -56,13 +56,8 @@ void GENERIC_Key_F(bool bKeyPressed, bool bKeyHeld)
             COMMON_KeypadLockToggle();
         }
         else { // released
-#ifdef ENABLE_FMRADIO
-            if ((gFmRadioMode || gScreenToDisplay != DISPLAY_MAIN) && gScreenToDisplay != DISPLAY_FM)
-                return;
-#else
             if (gScreenToDisplay != DISPLAY_MAIN)
                 return;
-#endif
 
             gWasFKeyPressed = !gWasFKeyPressed; // toggle F function
 
@@ -78,7 +73,7 @@ void GENERIC_Key_F(bool bKeyPressed, bool bKeyHeld)
     }
     else { // short pressed
 #ifdef ENABLE_FMRADIO
-        if (gScreenToDisplay != DISPLAY_FM)
+        if (!FM_IsBroadcastActive())
 #endif
         {
             gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
@@ -145,19 +140,15 @@ void GENERIC_Key_PTT(bool bKeyPressed)
 
 
 #ifdef ENABLE_FMRADIO
-    if (gFM_ScanState != FM_SCAN_OFF) { // FM radio is scanning .. stop
-        FM_PlayAndUpdate();
+    if (gFmRadioMode) {
+        if (gFM_ScanState != FM_SCAN_OFF) {
+            FM_PlayAndUpdate();
 #ifdef ENABLE_VOICE
-        gAnotherVoiceID = VOICE_ID_SCANNING_STOP;
+            gAnotherVoiceID = VOICE_ID_SCANNING_STOP;
 #endif
-        gRequestDisplayScreen = DISPLAY_FM;
+        }
         goto cancel_tx;
     }
-#endif
-
-#ifdef ENABLE_FMRADIO
-    if (gScreenToDisplay == DISPLAY_FM)
-        goto start_tx;  // listening to the FM radio .. start TX'ing
 #endif
 
     if (gCurrentFunction == FUNCTION_TRANSMIT && gRTTECountdown_10ms == 0) {// already transmitting
@@ -211,11 +202,7 @@ cancel_tx:
 
 done:
     gPttDebounceCounter = 0;
-    if (gScreenToDisplay != DISPLAY_MENU
-#ifdef ENABLE_FMRADIO
-        && gRequestDisplayScreen != DISPLAY_FM
-#endif
-    ) {
+    if (gScreenToDisplay != DISPLAY_MENU) {
         // 1of11 .. don't close the menu
         gRequestDisplayScreen = DISPLAY_MAIN;
     }

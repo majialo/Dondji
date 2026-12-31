@@ -28,9 +28,6 @@
 #ifdef ENABLE_AIRCOPY
     #include "ui/aircopy.h"
 #endif
-#ifdef ENABLE_FMRADIO
-    #include "ui/fmradio.h"
-#endif
 #ifdef ENABLE_REGA
     #include "app/rega.h"
 #endif
@@ -53,10 +50,6 @@ void (*UI_DisplayFunctions[])(void) = {
     [DISPLAY_MAIN] = &UI_DisplayMain,
     [DISPLAY_MENU] = &UI_DisplayMenu,
     [DISPLAY_SCANNER] = &UI_DisplayScanner,
-
-#ifdef ENABLE_FMRADIO
-    [DISPLAY_FM] = &UI_DisplayFM,
-#endif
 
 #ifdef ENABLE_AIRCOPY
     [DISPLAY_AIRCOPY] = &UI_DisplayAircopy,

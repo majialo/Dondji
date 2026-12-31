@@ -28,13 +28,6 @@
 #include "radio.h"
 #include <driver/backlight.h>
 
-enum POWER_OnDisplayMode_t {
-    POWER_ON_DISPLAY_MODE_NONE = 0,
-    POWER_ON_DISPLAY_MODE_DEFAULT,
-    POWER_ON_DISPLAY_MODE_LOGO,
-};
-typedef enum POWER_OnDisplayMode_t POWER_OnDisplayMode_t;
-
 enum TxLockModes_t {
     F_LOCK_DEF, //all default frequencies + configurable
     F_LOCK_FCC,
@@ -82,16 +75,20 @@ enum {
     TX_OFFSET_FREQUENCY_DIRECTION_SUB
 };
 
+// These values occupy three bits in the stored channel record.
 enum {
-    OUTPUT_POWER_USER = 0,
-    OUTPUT_POWER_LOW1,
-    OUTPUT_POWER_LOW2,
-    OUTPUT_POWER_LOW3,
-    OUTPUT_POWER_LOW4,
-    OUTPUT_POWER_LOW5,
-    OUTPUT_POWER_MID,
-    OUTPUT_POWER_HIGH
+    OUTPUT_POWER_LOW1 = 1,
+    OUTPUT_POWER_LOW2 = 2,
+    OUTPUT_POWER_LOW4 = 4,
+    OUTPUT_POWER_LOW5 = 5,
+    OUTPUT_POWER_MID  = 6,
+    OUTPUT_POWER_HIGH = 7
 };
+
+#define OUTPUT_POWER_LEVEL_COUNT 6
+
+uint8_t SETTINGS_OutputPowerIndex(uint8_t code);
+uint8_t SETTINGS_OutputPowerFromIndex(uint8_t index);
 
 enum ACTION_OPT_t {
     ACTION_OPT_NONE = 0,
@@ -148,15 +145,12 @@ enum ROGER_Mode_t {
     ROGER_MODE_OFF = 0,
     ROGER_MODE_ROGER,
     ROGER_MODE_MDC,
-    ROGER_MODE_YAN_ID,
+    ROGER_MODE_RESERVED_YAN_ID,  // Legacy stored value. Falls back to OFF.
     ROGER_MODE_CUSTOM1,
     ROGER_MODE_CUSTOM2,
     ROGER_MODE_CUSTOM3
 };
 typedef enum ROGER_Mode_t ROGER_Mode_t;
-
-#define YAN_ID_LEN  6
-#define YAN_ID_NAME "Yan ID"
 
 enum CHANNEL_DisplayMode_t {
     MDF_FREQUENCY = 0,
@@ -195,8 +189,6 @@ typedef struct {
     uint8_t           FM_SelectedChannel;
     bool              FM_IsMrMode;
     uint16_t          FM_FrequencyPlaying;
-    uint8_t           FM_Band  : 2;
-    //uint8_t         FM_Space : 2;
 #endif
 
     uint8_t               SQUELCH_LEVEL;
@@ -242,10 +234,7 @@ typedef struct {
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
     ALARM_Mode_t      ALARM_MODE;
 #endif
-    POWER_OnDisplayMode_t POWER_ON_DISPLAY_MODE;
     ROGER_Mode_t          ROGER;
-    char                  yan_id[YAN_ID_LEN + 1];
-    bool                  yan_id_rx;
     bool                  mdc_id_rx;
     uint8_t               REPEATER_TAIL_TONE_ELIMINATION;
     uint8_t               KEY_1_SHORT_PRESS_ACTION;
@@ -319,7 +308,11 @@ typedef struct {
 
 extern EEPROM_Config_t gEeprom;
 
+#ifdef ENABLE_CHINESE_ONLY
+#define gUiLanguage UI_LANGUAGE_CN
+#else
 extern uint8_t gUiLanguage;
+#endif
 
 void     SETTINGS_InitEEPROM(void);
 void     SETTINGS_LoadCalibration(void);

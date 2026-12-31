@@ -21,17 +21,28 @@
 #include <stdint.h>
 #include "driver/bk1080-regs.h"
 
+// 100 kHz units. Legacy band code 1 selects 76–108 MHz (FM2).
+enum {
+    BK1080_FREQ_MIN = 760,
+    BK1080_FREQ_MAX = 1080,
+    BK1080_LEGACY_BAND = 1,
+};
+
+static inline bool BK1080_IsFrequencyValid(uint32_t frequency)
+{
+    return frequency >= BK1080_FREQ_MIN && frequency <= BK1080_FREQ_MAX;
+}
+
 extern uint16_t BK1080_BaseFrequency;
 extern uint16_t BK1080_FrequencyDeviation;
 
 void BK1080_Init0(void);
-void BK1080_Init(uint16_t Frequency, uint8_t band/*, uint8_t space*/);
+void BK1080_Init(uint16_t frequency);
 uint16_t BK1080_ReadRegister(BK1080_Register_t Register);
 void BK1080_WriteRegister(BK1080_Register_t Register, uint16_t Value);
 void BK1080_Mute(bool Mute);
-uint16_t BK1080_GetFreqLoLimit(uint8_t band);
-uint16_t BK1080_GetFreqHiLimit(uint8_t band);
-void BK1080_SetFrequency(uint16_t frequency, uint8_t band/*, uint8_t space*/);
+void BK1080_SetVolumeMuted(bool muted);
+void BK1080_SetFrequency(uint16_t frequency);
 void BK1080_GetFrequencyDeviation(uint16_t Frequency);
 
 #endif

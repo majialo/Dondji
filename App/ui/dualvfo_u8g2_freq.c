@@ -306,15 +306,24 @@ uint8_t DualVfoU8g2_MainFreqComputeDrawX(uint32_t frequency, uint8_t x_nominal)
     }
 }
 
-void DualVfoU8g2_DrawMainFreqStrip(uint32_t frequency, uint8_t x_left, uint8_t baseline_y)
+void DualVfoU8g2_DrawMainFreqStrip(uint32_t frequency, uint8_t x_left, uint8_t baseline_y,
+                                 bool broadcast, const char *input)
 {
     char            partA[12];
     char            partB[4];
     const uint32_t  rem = frequency % 100000UL;
 
-    snprintf(partA, sizeof(partA), "%3u.%03u", (unsigned)(frequency / 100000u),
-             (unsigned)(rem / 100u));
-    snprintf(partB, sizeof(partB), "%02u", (unsigned)(frequency % 100u));
+    if (broadcast) {
+        if (input)
+            snprintf(partA, sizeof(partA), "%.3s.%.1s", input, input + 3);
+        else
+            snprintf(partA, sizeof(partA), "%3u.%u", (unsigned)(frequency / 100000u), (unsigned)(rem / 10000u));
+        partB[0] = '\0';
+    } else {
+        snprintf(partA, sizeof(partA), "%3u.%03u", (unsigned)(frequency / 100000u),
+                 (unsigned)(rem / 100u));
+        snprintf(partB, sizeof(partB), "%02u", (unsigned)(frequency % 100u));
+    }
 
     dualvfo_u8g2_ensure_init();
 

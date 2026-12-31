@@ -21,6 +21,7 @@
 #include <stdbool.h>
 
 void UI_DisplayStatus();
+void UI_DrawPanelTitle(const char *title);
 void UI_DisplayMainOnlyStatusBar(void);
 
 #ifdef ENABLE_FEAT_F4HWN

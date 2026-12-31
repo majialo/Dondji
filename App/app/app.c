@@ -38,7 +38,6 @@
 #include "app/menu.h"
 #include "app/mdc1200.h"
 #include "app/mdc1200_app.h"
-#include "app/yan_id_rf.h"
 #include "app/scanner.h"
 #if defined(ENABLE_UART) || defined(ENABLE_USB)
     #include "app/uart.h"
@@ -93,10 +92,6 @@ void (*ProcessKeysFunctions[])(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) 
     [DISPLAY_MAIN] = &MAIN_ProcessKeys,
     [DISPLAY_MENU] = &MENU_ProcessKeys,
     [DISPLAY_SCANNER] = &SCANNER_ProcessKeys,
-
-#ifdef ENABLE_FMRADIO
-    [DISPLAY_FM] = &FM_ProcessKeys,
-#endif
 
 #ifdef ENABLE_AIRCOPY
     [DISPLAY_AIRCOPY] = &AIRCOPY_ProcessKeys,
@@ -477,8 +472,10 @@ void APP_StartListening(FUNCTION_Type_t function)
 #endif
 
 #ifdef ENABLE_FMRADIO
-    if (gFmRadioMode)
+    if (gFmRadioMode) {
+        FM_ClearInput();
         BK1080_Init0();
+    }
 #endif
 
     // clear the other vfo's rssi level (to hide the antenna symbol)
@@ -773,14 +770,6 @@ static void CheckRadioInterrupts(void)
             AIRCOPY_StorePacket();
         }
 #endif
-
-        if (interrupts.fskRxSync || interrupts.fskFifoAlmostFull || interrupts.fskRxFinied)
-        {
-            /* MDC1200 RX 已改为软件FFSK解调(不占用FSK modem), 此处仅Yan ID
-               需要硬件FSK中断 */
-            if (YAN_RF_ReceiveEnabled())
-                YAN_RF_OnRadioInterrupt(interrupts.__raw);
-        }
     }
 }
 
@@ -1265,7 +1254,6 @@ void APP_TimeSlice10ms(void)
         CheckRadioInterrupts();
 
     MDC1200_AppTick10ms();
-    YAN_RF_Tick10ms();
 
     bool gUpdateDisplayCurrent = gUpdateDisplay;
     bool gUpdateStatusCurrent  = gUpdateStatus;
@@ -1403,7 +1391,7 @@ void APP_TimeSlice10ms(void)
                 gFM_RestoreCountdown_10ms = fm_restore_countdown_10ms;
             } else {
                 FM_Start();
-                GUI_SelectNextDisplay(DISPLAY_FM);
+                GUI_SelectNextDisplay(DISPLAY_MAIN);
             }
         }
     }
@@ -1418,10 +1406,6 @@ void APP_TimeSlice10ms(void)
             GUI_DisplayScreen();
         }
     }
-#endif
-
-#ifdef ENABLE_FLASHLIGHT
-    Flashlight_BreathTick();
 #endif
 
     CheckKeys();
@@ -1515,7 +1499,6 @@ void APP_TimeSlice500ms(void)
 #endif
 
     MDC1200_AppTick500ms();
-    YAN_RF_Tick500ms();
 
     // Skipped authentic device check
 
@@ -1633,7 +1616,7 @@ void APP_TimeSlice500ms(void)
     if ((gBatteryCheckCounter & 3) == 0)
     {
 #ifdef ENABLE_FMRADIO
-        const bool is_fm_screen = (gScreenToDisplay == DISPLAY_FM);
+        const bool is_fm_screen = (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive());
 #else
         const bool is_fm_screen = false;
 #endif
@@ -1711,12 +1694,6 @@ void APP_TimeSlice500ms(void)
 
             GUI_DisplayType_t disp = DISPLAY_INVALID;
 
-#ifdef ENABLE_FMRADIO
-            if (gFmRadioMode && ! FUNCTION_IsRx()) {
-                disp = DISPLAY_FM;
-            }
-#endif
-
             if (disp == DISPLAY_INVALID
 #ifdef ENABLE_NO_CODE_SCAN_TIMEOUT
                 && !SCANNER_IsScanning()
@@ -1739,7 +1716,7 @@ void APP_TimeSlice500ms(void)
         if (gFmRadioMode && !FUNCTION_IsRx()) {
             // switch back to FM radio mode
             FM_Start();
-            GUI_SelectNextDisplay(DISPLAY_FM);
+            GUI_SelectNextDisplay(DISPLAY_MAIN);
         }
 #endif
     }
@@ -1928,11 +1905,13 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 #endif
     {   // keyboard is locked or low battery popup
 
-        // close low battery popup
-        if(Key == KEY_EXIT && bKeyPressed && lowBatPopup) {
-            gLowBatteryConfirmed = true;
-            gUpdateDisplay = true;
-            AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
+        if (Key == KEY_EXIT && lowBatPopup) {
+            // Consume both key edges so releasing EXIT does not also leave FM.
+            if (!bKeyPressed) {
+                gLowBatteryConfirmed = true;
+                gUpdateDisplay = true;
+                AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
+            }
             return;
         }
 
@@ -1967,6 +1946,9 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 
 #ifdef ENABLE_FEAT_F4HWN
     if (ACTION_DualPttEnabled() &&
+#ifdef ENABLE_FMRADIO
+        !gFmRadioMode &&
+#endif
         !(gScreenToDisplay == DISPLAY_MAIN && gDTMF_InputMode))
     {
         const unsigned int pttKey = ACTION_DualPttSideKey();

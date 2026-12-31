@@ -127,7 +127,14 @@ uint16_t rssiHistory[128];
 #define WATERFALL_HISTORY_DEPTH  16U
 #define WATERFALL_COLOR_LEVELS   16U
 #define WF_FLOOR_MIN_LEVEL       2U
+#ifdef ENABLE_DOPPLER
+#include "app/same/same.h"
+ReceiverScratch receiverScratch;
+#define waterfallHistory receiverScratch.waterfall
+_Static_assert(sizeof(waterfallHistory[0]) == WATERFALL_HISTORY_DEPTH / 2, "waterfall width");
+#else
 static uint8_t waterfallHistory[128][WATERFALL_HISTORY_DEPTH / 2];
+#endif
 static uint8_t waterfallIndex = 0;
 static uint16_t lastWfScanI = 0;
 static uint16_t cachedStepsCount = 128;  /* Cache for DrawWaterfall */
@@ -186,7 +193,7 @@ static void LoadSettings()
     // Data[0]: scanStepIndex (7:4), stepsCount (3:2), listenBw (1:0)
     settings.scanStepIndex = (Data[0] >> 4) & 0x0F;
 
-    if (settings.scanStepIndex > 14)
+    if (settings.scanStepIndex >= S_STEP_COUNT)
     {
         settings.scanStepIndex = S_STEP_25_0kHz;
     }
@@ -478,11 +485,12 @@ uint16_t GetScanStep() { return scanStepValues[settings.scanStepIndex]; }
 // Maximum scan steps to prevent slow scanning on large ranges
 #define MAX_SCAN_STEPS 512
 
-// Effective scan step for large ranges (auto-adjusted)
-static uint16_t effectiveScanStep = 0;
+// Use the same index for the effective step and its REG_43 filter.
+static uint8_t effectiveScanStepIndex;
 
 uint16_t GetStepsCount()
 {
+    effectiveScanStepIndex = settings.scanStepIndex;
 #ifdef ENABLE_SCAN_RANGES
     if (gScanRangeStart)
     {
@@ -496,37 +504,29 @@ uint16_t GetStepsCount()
             // Calculate new step to fit within MAX_SCAN_STEPS
             uint16_t newStep = (range / MAX_SCAN_STEPS) + 1;
             // Round up to nearest standard step value for cleaner display
-            for (uint8_t i = 0; i < ARRAY_SIZE(scanStepValues); i++)
+            effectiveScanStepIndex = S_STEP_COUNT - 1;
+            for (uint8_t i = 0; i < S_STEP_COUNT; i++)
             {
                 if (scanStepValues[i] >= newStep)
                 {
-                    effectiveScanStep = scanStepValues[i];
+                    effectiveScanStepIndex = i;
                     break;
                 }
             }
-            if (effectiveScanStep == 0)
-                effectiveScanStep = scanStepValues[ARRAY_SIZE(scanStepValues) - 1];
-            steps = (range / effectiveScanStep) + 1;
+            steps = (range / scanStepValues[effectiveScanStepIndex]) + 1;
             if (steps > MAX_SCAN_STEPS)
                 steps = MAX_SCAN_STEPS;
-        }
-        else
-        {
-            effectiveScanStep = 0;  // Use normal step
         }
         return steps;
     }
 #endif
-    effectiveScanStep = 0;  // Use normal step
     return 128 >> settings.stepsCount;
 }
 
 // Get effective scan step (may be larger for large ranges)
 static uint16_t GetEffectiveScanStep()
 {
-    if (effectiveScanStep > 0)
-        return effectiveScanStep;
-    return GetScanStep();
+    return scanStepValues[effectiveScanStepIndex];
 }
 
 #ifdef ENABLE_SCAN_RANGES
@@ -540,7 +540,11 @@ static uint16_t GetStepsCountDisplay()
 }
 #endif
 
-uint32_t GetBW() { return GetStepsCount() * GetEffectiveScanStep(); }
+uint32_t GetBW()
+{
+    const uint16_t steps = GetStepsCount();
+    return steps * (uint32_t)GetEffectiveScanStep();
+}
 uint32_t GetFStart()
 {
     return IsCenterMode() ? currentFreq - (GetBW() >> 1) : currentFreq;
@@ -568,14 +572,18 @@ static void TuneToPeak()
 
 static void DeInitSpectrum()
 {
+#ifdef ENABLE_BK4829_RX_760
+    SetF(RX_freq_check(initialFreq) == 0 ? initialFreq : gTxVfo->pRX->Frequency);
+#else
     SetF(initialFreq);
+#endif
     RestoreRegisters();
     isInitialized = false;
 }
 
-uint8_t GetBWRegValueForScan()
+static uint16_t GetBWRegValueForScan(void)
 {
-    return scanStepBWRegValues[settings.scanStepIndex];
+    return scanStepBWRegValues[effectiveScanStepIndex];
 }
 
 uint16_t GetRssi()
@@ -646,7 +654,7 @@ static void ToggleRX(bool on)
     }
     else
     {
-        BK4819_WriteRegister(0x43, GetBWRegValueForScan());
+        BK4819_WriteRegister(BK4819_REG_43, GetBWRegValueForScan());
         /* RADIO_SetupAGC() caches (am, lock) and returns immediately on the
            next identical call, so the post-RX gain table would otherwise
            stick. Re-load AGC so the following sweep sees real noise again. */
@@ -672,10 +680,12 @@ static void InitScan()
     scanInfo.i = 0;
     scanInfo.f = GetFStart();
 
-    // GetStepsCount() must be called first to set effectiveScanStep
+    // GetStepsCount() selects both the effective step and its filter.
     scanInfo.measurementsCount = GetStepsCount();
     cachedStepsCount = scanInfo.measurementsCount;
     scanInfo.scanStep = GetEffectiveScanStep();
+    if (!isListening)
+        BK4819_WriteRegister(BK4819_REG_43, GetBWRegValueForScan());
     BK4819_PickRXFilterPathBasedOnFrequency(scanInfo.f);
     scanReg30 = BK4819_ReadRegister(BK4819_REG_30) & ~(1u << 9);
 }
@@ -898,6 +908,10 @@ static void UpdateCurrentFreqStill(bool inc)
     {
         f -= offset;
     }
+#ifdef ENABLE_BK4829_RX_760
+    if (RX_freq_check(f) != 0)
+        return;
+#endif
     SetF(f);
     redrawScreen = true;
 }
@@ -1959,7 +1973,11 @@ static void OnKeyDownFreqInput(uint8_t key)
         UpdateFreqInput(key);
         break;
     case KEY_MENU:
+#ifdef ENABLE_BK4829_RX_760
+        if (RX_freq_check(tempFreq) != 0)
+#else
         if (tempFreq < F_MIN || tempFreq > F_MAX)
+#endif
         {
             break;
         }
@@ -2279,6 +2297,15 @@ static void Scan()
 {
     uint8_t slot = GetHistorySlot(scanInfo.i);
 
+#ifdef ENABLE_BK4829_RX_760
+    // Preserve the sweep's frequency axis while skipping invalid samples.
+    if (RX_freq_check(scanInfo.f) != 0) {
+        SetRssiHistory(scanInfo.i, 0);
+        PaintWaterfallLive(slot);
+        return;
+    }
+#endif
+
     if (rssiHistory[slot] != RSSI_MAX_VALUE
 #ifdef ENABLE_SCAN_RANGES
         && !IsBlacklisted(scanInfo.i)
@@ -2339,7 +2366,11 @@ static void UpdateScan()
 
     /* Always take this sweep's peak so a stale listen RSSI cannot re-lock. */
     UpdatePeakInfoForce();
-    if (scanInfo.rssiMax >= settings.rssiTriggerLevel)
+    if (scanInfo.rssiMax >= settings.rssiTriggerLevel
+#ifdef ENABLE_BK4829_RX_760
+        && scanInfo.fPeak != 0
+#endif
+    )
     {
         /* One noisy pass is not a QSO; require two full sweeps over the line. */
         if (++overLevelPasses >= 2)
@@ -2393,7 +2424,7 @@ static void UpdateListening()
 
     if (currentState == SPECTRUM)
     {
-        BK4819_WriteRegister(0x43, GetBWRegValueForScan());
+        BK4819_WriteRegister(BK4819_REG_43, GetBWRegValueForScan());
         SYSTICK_DelayUs(400);
         Measure();
         BK4819_WriteRegister(0x43, listenBWRegValues[settings.listenBw]);

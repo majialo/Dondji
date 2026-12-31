@@ -66,7 +66,8 @@ typedef enum {
     MODULATION_RAW,
 #endif
 
-    MODULATION_UKNOWN
+    MODULATION_UKNOWN,
+    MODULATION_AUTO = 5  // Stored code, following the optional BYP and RAW codes.
 } ModulationMode_t;
 
 extern const char gModulationStr[MODULATION_UKNOWN][4];
@@ -126,9 +127,10 @@ typedef struct VFO_Info_t
 
     uint8_t        BUSY_CHANNEL_LOCK;
 
-    ModulationMode_t    Modulation;
+    ModulationMode_t    Modulation;  // Resolved receiver mode, including when AUTO is selected.
 
     uint8_t        Compander;
+    bool           ModulationAuto;
 
     char           Name[16];
 } VFO_Info_t;
@@ -165,6 +167,10 @@ void     RADIO_SetupRegisters(bool switchToForeground);
 BK4819_FilterBandwidth_t RADIO_GetAMFilterBandwidth(const VFO_Info_t *pVfo);
 void     RADIO_SetTxParameters(void);
 void     RADIO_SetupAGC(bool listeningAM, bool disable);
+// The menu and shortcut append AUTO after the built manual modes.
+void     RADIO_SetModulationChoice(VFO_Info_t *vfo, uint8_t choice);
+// Applies the receiver's demodulator and audio profile without changing AGC.
+void     RADIO_ApplyDemodulator(ModulationMode_t modulation, const VFO_Info_t *vfo);
 void     RADIO_SetModulation(ModulationMode_t modulation);
 void     RADIO_SetVfoState(VfoState_t State);
 void     RADIO_PrepareTX(void);

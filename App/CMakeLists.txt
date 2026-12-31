@@ -27,8 +27,6 @@ target_sources(App INTERFACE
     app/mdc1200.c
     app/mdc1200_app.c
     app/mdc_addrbook.c
-    app/yan_id_packet.c
-    app/yan_id_rf.c
     app/scanner.c
     audio.c
     bitmaps.c
@@ -44,7 +42,6 @@ target_sources(App INTERFACE
     scheduler.c
     settings.c
     ui/battery.c
-    ui/boot_logo_bitmap.c
     ui/helper.c
     ui/inputbox.c
     ui/main.c
@@ -128,8 +125,10 @@ endif()
 enable_feature(ENABLE_FMRADIO
     driver/bk1080.c 
     app/fm.c 
-    ui/fmradio.c
 )
+if(ENABLE_FEAT_F4HWN)
+    enable_feature(ENABLE_DOPPLER app/doppler/doppler_app.c app/same/same.c app/same/events.c app/same/modem.c)
+endif()
 enable_feature(ENABLE_AIRCOPY
     app/aircopy.c 
     ui/aircopy.c
@@ -157,9 +156,15 @@ enable_feature(ENABLE_SPECTRUM
 enable_feature(ENABLE_BIG_FREQ)
 enable_feature(ENABLE_SMALL_BOLD)
 enable_feature(ENABLE_CHINESE)
+if(ENABLE_CHINESE)
+    enable_feature(ENABLE_CHINESE_ONLY)
+endif()
 enable_feature(ENABLE_CUSTOM_MENU_LAYOUT)
 enable_feature(ENABLE_KEEP_MEM_NAME)
 enable_feature(ENABLE_WIDE_RX)
+if(ENABLE_WIDE_RX)
+    enable_feature(ENABLE_BK4829_RX_760)
+endif()
 enable_feature(ENABLE_TX_WHEN_AM)
 enable_feature(ENABLE_F_CAL_MENU)
 enable_feature(ENABLE_CTCSS_TAIL_PHASE_SHIFT)

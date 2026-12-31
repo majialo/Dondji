@@ -45,9 +45,13 @@
 #include "settings.h"
 
 typedef struct {
-    const char  name[8];    // up to 7 chars + '\0' (was [7] = max 6 + NUL; longer strings leaked into next item)
+#ifndef ENABLE_CHINESE_ONLY
+    const char  name[8];    // up to 7 chars + '\0'
+#endif
     uint8_t     menu_id;
 } t_menu_item;
+
+#define MENU_LIST_END UINT8_MAX
 
 enum
 {
@@ -118,10 +122,10 @@ enum
     MENU_D_LIST,
 #endif
     MENU_D_LIVE_DEC,
-    MENU_PONMSG,
-    MENU_BOOT_HINT,
+    MENU_RESERVED_BOOT_DISPLAY,
+    MENU_RESERVED_BOOT_HINT,
     MENU_BOOT_SOUND,
-    MENU_BREATH,
+    MENU_RESERVED_AIRPLANE_LIGHT,
     MENU_ROGER,
     MENU_VOL,
     MENU_BAT_TXT,
@@ -152,7 +156,7 @@ enum
     MENU_SET_OFF,
 #endif
 #ifdef ENABLE_FEAT_F4HWN
-    MENU_SET_PWR,
+    MENU_RESERVED_POWER_PRESET, // Preserve subsequent menu IDs.
     MENU_SET_PTT,
     MENU_SET_TOT,
     MENU_SET_EOT,
@@ -192,8 +196,8 @@ enum
     MENU_MLONG,
     MENU_BATTYP,
     MENU_MDC_ID,
-    MENU_YAN_ID,
-    MENU_YAN_ID_RX,
+    MENU_RESERVED_YAN_ID,
+    MENU_RESERVED_YAN_ID_RX,
     MENU_MDC_ID_RX,
     MENU_LANGUAGE
 };
@@ -201,7 +205,7 @@ enum
 extern const uint8_t FIRST_HIDDEN_MENU_ITEM;
 extern const t_menu_item MenuList[];
 
-extern const char        gSubMenu_TXP[8][6];
+extern const char        gOutputPowerLabels[OUTPUT_POWER_LEVEL_COUNT][4];
 extern const char        gSubMenu_SFT_D[3][4];
 extern const char        gSubMenu_W_N[2][7];
 extern const char        gSubMenu_OFF_ON[2][4];
@@ -224,7 +228,6 @@ extern const char        gSubMenu_D_RSP[4][11];
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    extern const char    gSubMenu_SET_PWR[7][6];
     extern const char    gSubMenu_SET_LCK[2][9];
     extern const char    gSubMenu_SET_MET[2][8];
     #ifdef ENABLE_FEAT_F4HWN_NARROWER
@@ -240,14 +243,12 @@ extern const char        gSubMenu_D_RSP[4][11];
 #endif
 
 extern const char* const gSubMenu_PTT_ID[5];
-extern const char        gSubMenu_PONMSG[3][8];
-extern const char        gSubMenu_ROGER[7][8];
+extern const char        gSubMenu_ROGER[6][8];
 extern const char        gSubMenu_RESET[3][4];
 extern const char* const gSubMenu_F_LOCK[F_LOCK_LEN];
 extern const char        gSubMenu_RX_TX[4][6];
 extern const char        gSubMenu_BAT_TXT[3][8];
 extern const char        gSubMenu_LANGUAGE[2][8];
-extern const char        gSubMenu_BOOT_HINT[3][14];
 extern const char        gSubMenu_BATTYP[5][12];
 #ifdef ENABLE_SPECTRUM
 extern const char        gSubMenu_SPECTRUM_MODE[2][8];
@@ -258,7 +259,12 @@ extern uint8_t           gSetting_SpectrumDisplayMode;
     extern const char        gSubMenu_SCRAMBLER[11][7];
 #endif
 
-typedef struct {char* name; uint8_t id;} t_sidefunction;
+typedef struct {
+#ifndef ENABLE_CHINESE_ONLY
+    const char *name;
+#endif
+    uint8_t id;
+} t_sidefunction;
 extern const uint8_t         gSubMenu_SIDEFUNCTIONS_size;
 extern const t_sidefunction gSubMenu_SIDEFUNCTIONS[];
                          

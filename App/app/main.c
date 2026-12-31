@@ -20,6 +20,9 @@
 #include "app/app.h"
 #include "app/chFrScanner.h"
 #include "app/common.h"
+#ifdef ENABLE_DOPPLER
+    #include "app/doppler/doppler_app.h"
+#endif
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
 #endif
@@ -155,6 +158,12 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 
     switch (Key) {
         case KEY_0:
+            #ifdef ENABLE_DOPPLER
+                if (!beep && gScreenToDisplay == DISPLAY_MAIN) {
+                    gDopplerRequested = true;
+                    break;
+                }
+            #endif
             #ifdef ENABLE_FMRADIO
                 ACTION_FM();
             #endif
@@ -240,6 +249,13 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_3:
+            #ifdef ENABLE_FMRADIO
+                // Hold 3 in the main VFO frequency view to select FM. F+3 still toggles VFO/MR.
+                if (beep && IS_FREQ_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
+                    ACTION_FM();
+                    break;
+                }
+            #endif
             #ifdef ENABLE_FEAT_F4HWN
                 gVfoConfigureMode     = VFO_CONFIGURE;
             #endif
@@ -451,10 +467,16 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         const bool is_key_seven = (Key == KEY_7);
 
         if (is_key_seven) {
+#ifdef ENABLE_DOPPLER
+            if (bKeyPressed && !gWasFKeyPressed && !gDTMF_InputMode && gScreenToDisplay == DISPLAY_MAIN && !gInputBoxIndex)
+                gWeatherRequested = true;
+            return;
+#else
             if (bKeyPressed) {
                 gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             }
             return;
+#endif
         }
 
         if (bKeyPressed) {
@@ -629,6 +651,7 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             const FREQUENCY_Band_t band = FREQUENCY_GetBand(Frequency);
 
             if (gTxVfo->Band != band) {
+                const bool keepAuto = gHasVfoBackup && gVfoBackup.ModulationAuto;
                 gTxVfo->Band               = band;
                 gEeprom.ScreenChannel[Vfo] = band + FREQ_CHANNEL_FIRST;
                 gEeprom.FreqChannel[Vfo]   = band + FREQ_CHANNEL_FIRST;
@@ -636,9 +659,15 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 SETTINGS_SaveVfoIndices();
 
                 RADIO_ConfigureChannel(Vfo, VFO_CONFIGURE_RELOAD);
+                if (keepAuto)
+                    gTxVfo->ModulationAuto = true;
             }
 
-            Frequency = FREQUENCY_RoundToStep(Frequency, gTxVfo->StepFrequency);
+            #ifdef ENABLE_BK4829_RX_760
+                Frequency = FREQUENCY_RoundRxToStep(Frequency, gTxVfo->StepFrequency);
+            #else
+                Frequency = FREQUENCY_RoundToStep(Frequency, gTxVfo->StepFrequency);
+            #endif
 
             if (Frequency >= BX4819_band1.upper && Frequency < BX4819_band2.lower)
             {   // clamp the frequency to the limit
@@ -695,6 +724,9 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         }
     #endif
 
+#ifdef ENABLE_DOPPLER
+    if (Key == KEY_7) return;
+#endif
     if(Key == 8)
     {
         ACTION_BackLightOnDemand();
@@ -952,6 +984,20 @@ static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
         Direction = -Direction;
     }
 
+#ifdef ENABLE_FMRADIO
+    if (FM_IsBroadcastActive()) {
+        HideFKeyIcon();
+        if (bKeyPressed && gInputBoxIndex == 0) {
+            if (!bKeyHeld)
+                gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+            FM_Step(Direction);
+        } else if (bKeyPressed && !bKeyHeld) {
+            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+        }
+        return;
+    }
+#endif
+
 #ifdef ENABLE_FEAT_F4HWN // Set Squelch F + UP or Down
     if(gWasFKeyPressed) {
         processFKeyFunction(Direction == 1 ? KEY_UP : KEY_DOWN, true);
@@ -1046,10 +1092,23 @@ static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
 void MAIN_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
 #ifdef ENABLE_FMRADIO
-    if (gFmRadioMode && Key != KEY_PTT && Key != KEY_EXIT) {
-        if (!bKeyHeld && bKeyPressed)
-            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-        return;
+    if (gFmRadioMode) {
+#ifdef ENABLE_DOPPLER
+        if (Key == KEY_0 && !bKeyPressed && !bKeyHeld && gWasFKeyPressed) {
+            ACTION_FM();
+            gDopplerRequested = !gFmRadioMode;
+            return;
+        }
+#endif
+        if (Key != KEY_PTT && Key != KEY_F && Key != KEY_UP && Key != KEY_DOWN) {
+            if (FM_IsBroadcastActive())
+                FM_ProcessKeys(Key, bKeyPressed, bKeyHeld);
+            else if (Key == KEY_EXIT)
+                MAIN_Key_EXIT(bKeyPressed, bKeyHeld);
+            return;
+        }
+        if ((Key == KEY_UP || Key == KEY_DOWN) && !FM_IsBroadcastActive())
+            return;
     }
 #endif
 

@@ -20,9 +20,6 @@
     void FlashlightTimeSlice(void);
 #endif
 void ACTION_FlashLight(void);
-void Flashlight_BreathTick(void);
-/* 飞机灯当前是否占着红/绿 LED（ON 相位且非发射/收信号）；供 RADIO_SetupRegisters 跳过灭灯 */
-bool Flashlight_BreathLedsOn(void);
 
 #endif
 

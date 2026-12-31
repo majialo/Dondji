@@ -146,8 +146,9 @@ static_assert(ARRAY_SIZE(action_opt_table) == ACTION_OPT_LEN);
 
 void ACTION_Power(void)
 {
-    if (++gTxVfo->OUTPUT_POWER > OUTPUT_POWER_HIGH)
-        gTxVfo->OUTPUT_POWER = OUTPUT_POWER_LOW1;
+    const uint8_t index = SETTINGS_OutputPowerIndex(gTxVfo->OUTPUT_POWER);
+    const uint8_t next = index == OUTPUT_POWER_LEVEL_COUNT - 1 ? 0 : index + 1u;
+    gTxVfo->OUTPUT_POWER = SETTINGS_OutputPowerFromIndex(next);
 
     gRequestSaveChannel = 1;
 
@@ -192,7 +193,7 @@ void ACTION_Monitor(void)
 #ifdef ENABLE_FMRADIO
     if (gFmRadioMode) {
         FM_Start();
-        gRequestDisplayScreen = DISPLAY_FM;
+        gRequestDisplayScreen = DISPLAY_MAIN;
     }
     else
 #endif
@@ -291,10 +292,7 @@ void ACTION_SwitchDemodul(void)
 {
     gRequestSaveChannel = 1;
 
-    gTxVfo->Modulation++;
-
-    if(gTxVfo->Modulation == MODULATION_UKNOWN)
-        gTxVfo->Modulation = MODULATION_FM;
+    RADIO_SetModulationChoice(gTxVfo, gTxVfo->ModulationAuto ? MODULATION_FM : gTxVfo->Modulation + 1);
 }
 
 
@@ -396,6 +394,9 @@ void ACTION_Handle(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             case ACTION_OPT_A_B:
             case ACTION_OPT_VFO_MR:
             case ACTION_OPT_SWITCH_DEMODUL:
+    #ifdef ENABLE_FEAT_F4HWN
+            case ACTION_OPT_PTT:
+    #endif
     #ifdef ENABLE_VOX
             case ACTION_OPT_VOX:
     #endif
@@ -447,9 +448,13 @@ void ACTION_FM(void)
         RADIO_SelectVfos();
         RADIO_SetupRegisters(true);
 
+        // The old page switch cleared the normal scan and input state.
+        gScanStateDir = SCAN_OFF;
+        gCssBackgroundScan = false;
+        DTMF_clear_input_box();
         FM_Start();
 
-        gRequestDisplayScreen = DISPLAY_FM;
+        gRequestDisplayScreen = DISPLAY_MAIN;
     }
 }
 
@@ -458,7 +463,7 @@ static void ACTION_Scan_FM(bool bRestart)
     if (FUNCTION_IsRx())
         return;
 
-    GUI_SelectNextDisplay(DISPLAY_FM);
+    GUI_SelectNextDisplay(DISPLAY_MAIN);
 
     gMonitor = false;
 
@@ -477,7 +482,7 @@ static void ACTION_Scan_FM(bool bRestart)
         gFM_AutoScan = true;
         gFM_ChannelPosition = 0;
         FM_EraseChannels();
-        freq = BK1080_GetFreqLoLimit(gEeprom.FM_Band);
+        freq = BK1080_FREQ_MIN;
     } else {
         gFM_AutoScan = false;
         gFM_ChannelPosition = 0;
@@ -499,7 +504,10 @@ static void ACTION_Scan_FM(bool bRestart)
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
 static void ACTION_AlarmOr1750(const bool b1750)
 {
-
+#ifdef ENABLE_FMRADIO
+    if (gFmRadioMode)
+        return;
+#endif
     if(gEeprom.KEY_LOCK && gEeprom.KEY_LOCK_PTT)
         return;
 
@@ -848,7 +856,7 @@ void ACTION_Mute(void)
 
     // Update the registers
     #ifdef ENABLE_FMRADIO
-        BK1080_WriteRegister(BK1080_REG_05_SYSTEM_CONFIGURATION2, gMute ? 0x0A10 : 0x0A1F);
+        BK1080_SetVolumeMuted(gMute);
     #endif
     
     if(gMute)

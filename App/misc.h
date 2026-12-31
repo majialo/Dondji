@@ -179,7 +179,6 @@ extern enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
-    extern uint8_t            gSetting_set_pwr;
     extern bool               gSetting_set_ptt;
     extern uint8_t            gSetting_set_tot;
     extern uint8_t            gSetting_set_ctr;
@@ -224,9 +223,7 @@ extern enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
     #define MIC_BAR_DISPLAY_POPUP  2u
     extern uint8_t           gSetting_mic_bar_display;
 #endif
-extern uint8_t               gSetting_boot_hint; /* 0=叮咚鸡 1=魅力北京 2=五五节纪念版 */
 extern uint8_t               gSetting_boot_sound; /* 0=关 1=开 */
-extern uint8_t               gSetting_breath_led; /* 0=关 1=开 飞机灯：无信号时红绿同闪（黄） */
 extern bool                  gSetting_live_DTMF_decoder;
 extern uint8_t               gSetting_battery_text;
 
@@ -319,7 +316,6 @@ extern bool                  gDualWatchActive;
 extern volatile uint8_t      gSerialConfigCountDown_500ms;
 
 extern volatile bool         gNextTimeslice_500ms;
-extern volatile uint8_t      gBreathBeat500ms;      /* 飞机灯：ISR 实时 500ms 节拍，与休眠红灯同源 */
 
 extern volatile uint16_t     gTxTimerCountdown_500ms;
 extern volatile bool         gTxTimeoutReached;

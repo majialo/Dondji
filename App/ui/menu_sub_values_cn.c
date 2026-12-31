@@ -61,18 +61,6 @@ const char *const gSubMenu_PTT_ID_CN[] = {
     "APOLLO\nQUINDAR",
 };
 
-const char gSubMenu_PONMSG_CN[][10] = {
-    "\xe5\x85\xb3\xe9\x97\xad",
-    "\xe9\xbb\x98\xe8\xae\xa4",
-    "\xe8\x87\xaa\xe5\xae\x9a\xe4\xb9\x89",
-};
-
-const char *const gSubMenu_BOOT_HINT_CN[] = {
-    "\xe5\x8f\xae\xe5\x92\x9a\xe9\xb8\xa1",
-    "\xe9\xad\x85\xe5\x8a\x9b\xe5\x8c\x97\xe4\xba\xac",
-    "\xe4\xba\x94\xe4\xba\x94\xe8\x8a\x82\xe7\xba\xaa\xe5\xbf\xb5\xe7\x89\x88",
-};
-
 const char *const gSubMenu_ROGER_CN[] = {
     "\xe5\x85\xb3", /* 关 — 与英文串共享其余项 */
     gSubMenu_ROGER[1],
@@ -80,7 +68,6 @@ const char *const gSubMenu_ROGER_CN[] = {
     gSubMenu_ROGER[3],
     gSubMenu_ROGER[4],
     gSubMenu_ROGER[5],
-    gSubMenu_ROGER[6],
 };
 
 const char gSubMenu_RESET_CN[][8] = {
@@ -158,28 +145,7 @@ const char gSubMenu_SCRAMBLER_CN[][7] = {
 };
 #endif
 
-const char gSubMenu_TXP_CN[][6] = {
-    "\xe7\x94\xa8\xe6\x88\xb7",
-    "LOW 1",
-    "LOW 2",
-    "LOW 3",
-    "LOW 4",
-    "LOW 5",
-    "MID",
-    "HIGH",
-};
-
 #ifdef ENABLE_FEAT_F4HWN
-const char gSubMenu_SET_PWR_CN[][6] = {
-    "< 20m",
-    "125m",
-    "250m",
-    "500m",
-    "1",
-    "2",
-    "5",
-};
-
 const char gSubMenu_SET_LCK_CN[][12] = {
     "\xe4\xbb\x85\xe9\x94\xae\xe7\x9b\x98",
     "\xe9\x94\xae\xe7\x9b\x98+PTT",

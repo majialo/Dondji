@@ -17,6 +17,9 @@
 #include <assert.h>
 
 #include "battery.h"
+#ifdef ENABLE_FMRADIO
+    #include "app/fm.h"
+#endif
 #include "driver/backlight.h"
 #include "driver/st7565.h"
 #include "functions.h"
@@ -216,7 +219,7 @@ void BATTERY_GetReadings(const bool bDisplayBatteryLevel)
             gBatteryIconFillPercent = percent_snapshot;
             gUpdateStatus           = true;
 #ifdef ENABLE_FMRADIO
-            const bool is_fm_screen = (gScreenToDisplay == DISPLAY_FM);
+            const bool is_fm_screen = (gScreenToDisplay == DISPLAY_MAIN && FM_IsBroadcastActive());
 #else
             const bool is_fm_screen = false;
 #endif
@@ -281,6 +284,11 @@ void BATTERY_GetReadings(const bool bDisplayBatteryLevel)
 
 void BATTERY_TimeSlice500ms(void)
 {
+    BATTERY_Service500ms(true);
+}
+
+void BATTERY_Service500ms(bool audible)
+{
     if (!gLowBattery) {
         return;
     }
@@ -296,7 +304,7 @@ void BATTERY_TimeSlice500ms(void)
     // not transmitting
 
     if (lowBatteryCountdown < lowBatteryPeriod) {
-        if (lowBatteryCountdown == lowBatteryPeriod-1 && !gChargingWithTypeC && !gLowBatteryConfirmed) {
+        if (audible && lowBatteryCountdown == lowBatteryPeriod-1 && !gChargingWithTypeC && !gLowBatteryConfirmed) {
             AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
         }
         return;
@@ -309,7 +317,7 @@ void BATTERY_TimeSlice500ms(void)
     }
 
     // not on charge
-    if (!gLowBatteryConfirmed) {
+    if (audible && !gLowBatteryConfirmed) {
         AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
 #ifdef ENABLE_VOICE
         AUDIO_SetVoiceID(0, VOICE_ID_LOW_VOLTAGE);
