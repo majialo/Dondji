@@ -1,4 +1,4 @@
-**Fusion Dev0.5** · [Firmware BIN](firmware/Fusion-Dev0.5.bin) · [Releases, checksums and compatibility](firmware/README.md)
+**Fusion Dev0.5.1** · [Firmware BIN](firmware/Fusion-Dev0.5.1.bin) · [Releases, checksums and compatibility](firmware/README.md)
 
 <div align="center">
 

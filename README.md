@@ -1,4 +1,4 @@
-**Fusion Dev0.5** · [固件 BIN](firmware/Fusion-Dev0.5.bin) · [发布清单、校验值与兼容性](firmware/README.md)
+**Fusion Dev0.5.1** · [固件 BIN](firmware/Fusion-Dev0.5.1.bin) · [发布清单、校验值与兼容性](firmware/README.md)
 
 <div align="center">
 

@@ -4,8 +4,18 @@
 
 | Version | File | SHA-256 | Commit | Date | Models |
 |---|---|---|---|---|---|
+| Dev0.5.1 | Fusion-Dev0.5.1.bin | 3db8dd786f13afaf462c96b5c0b8c9dbc2d5d2b80a38a814e3e0a4a00f41dbce | ae3b0344d3a4ad21af21adb3d9cd112395caf8f8 | 2026-12-31 | UV-K1, UV-K5(8)/K6 V3 |
 | Dev0.5 | Fusion-Dev0.5.bin | da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca | 4f8c22dfb0e47acd4c4e7a3e35f97395b325e716 | 2026-12-31 | UV-K1, UV-K5(8)/K6 V3 |
 | Dev0.4 | Fusion-Dev0.4.bin | 5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6 | 7bc024e311a836f5f419678ddc02e8db8e4c6665 | 2026-12-30 | UV-K1, UV-K5(8)/K6 V3 |
+
+## Dev0.5.1
+
+[下载 Fusion-Dev0.5.1.bin](Fusion-Dev0.5.1.bin)
+
+- 引入分支补丁号、关于页八位构建 SHA 和统一发布流程。设备发现版本为 F4HWN Dev0.5.1，启动文本为 `UV-K5 Firmware, EGZUMER+F4HWN Dev0.5.1\r\n`。
+- Flash 113,856 B，静态 RAM 14,096 B，BIN 113,856 B。
+- **测试**　97 个按键与路由用例、382 帧 LCD、信道保存、标记边界、多普勒与 SAME 软件回归通过。真机升级及 CPS 连机待验。
+- **兼容性**　沿用 Dev0.5 配置布局。Dev0.5 或同系列补丁升级仅更新 0x00A160 的 16 B 版本槽，保留锁键与反色等设置。跨系列沿用原初始化。
 
 ## Dev0.5
 
