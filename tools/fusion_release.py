@@ -137,11 +137,14 @@ def check(base=None):
             return
         old = git("show", base + ":" + str(INDEX))
         previous = parse(old)
+        require(number(latest[0]) >= number(previous[0][0]),
+                "Release is older than dev. Rebase and allocate a new patch.")
+        require(rows == previous or rows[1:] == previous,
+                "Rebase onto current dev and preserve all releases")
         require(data.split("## " + previous[0][0] + "\n", 1)[1].strip() ==
                 old.split("## " + previous[0][0] + "\n", 1)[1].strip(),
                 "Historical notes changed")
         if rows != previous:
-            require(rows[1:] == previous, "Rebase onto current dev and preserve all releases")
             git("merge-base", "--is-ancestor", base, latest[3])
         for row in previous:
             require(git("rev-parse", base + ":firmware/" + row[1]) ==
