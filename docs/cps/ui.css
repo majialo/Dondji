@@ -155,3 +155,53 @@ fieldset { border:0; min-width:0; margin:0 }
 @media(max-width:360px) {
   nav button { font-size:12px; padding-inline:2px }
 }
+
+/* Keep workspace controls in reach while the data scrolls. */
+#selection:empty { display:none }
+#selection:not(:empty) { background:var(--soft); padding-block:7px }
+#selection span { color:var(--blue); font-weight:600 }
+footer>.row { flex-wrap:nowrap; gap:6px }
+footer strong { white-space:nowrap }
+footer .truncate { min-width:0 }
+details.panel summary { font-weight:600 }
+details.panel[open] .steps { margin-top:12px }
+main[data-page=settings] .title { position:sticky; top:0; background:var(--bg); z-index:4; padding-block:8px; margin-bottom:4px }
+main[data-page=settings] .panel { scroll-margin-top:62px }
+#section { max-width:58%; min-width:0 }
+@media(min-width:761px) {
+  header,.brand { min-height:56px }
+  nav { margin-top:12px }
+  nav button { height:39px }
+  nav button:nth-child(5) { margin-top:12px }
+  main { padding:14px 18px }
+  main[data-page=settings] { padding-top:0 }
+  h1 { font-size:19px }
+  .title { margin-bottom:12px }
+  .panel:not(.table-panel) { padding:16px; gap:12px }
+  .stack,.grid,.fields { gap:12px }
+  .grid { grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)) }
+  .toolbar { padding:9px 12px }
+  #channels td { padding-block:2px }
+  #channels td,#channels th { padding-inline:9px }
+  main:is([data-page=scans],[data-page=contacts]) { display:flex; flex-direction:column }
+  main:is([data-page=scans],[data-page=contacts]) .table-panel { min-height:min(320px,100%); flex:1 }
+  main:is([data-page=scans],[data-page=contacts]) .scroll { max-height:none; flex:1 }
+}
+@media(max-width:760px) {
+  .brand { display:none }
+  nav { margin:6px 0 }
+  header,footer { padding-inline:8px }
+  header button { padding-inline:5px }
+  .status { gap:4px; font-size:12px }
+  main { padding:10px }
+  main[data-page=settings] { padding-top:0 }
+  .title { gap:6px; margin-bottom:8px }
+  h1 { font-size:16px }
+  .title .actions { gap:4px }
+  .title button,#section { font-size:12px; padding-inline:5px }
+  .toolbar { gap:6px }
+  .toolbar select { font-size:13px; padding-inline:4px }
+  #filter-list { flex:1; min-width:80px; max-width:50% }
+  .fields { grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr)); gap:10px }
+  .field select,.field input { min-width:0 }
+}
