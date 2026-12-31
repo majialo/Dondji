@@ -525,3 +525,50 @@ test('flash controller rejects tampering before handshake and programs both supp
     assert.equal(port.readable,null);
   }
 });
+
+test('configuration evidence is session-bound, separate from the flash allowlist and resource access', async () => {
+  const {cps,port} = await connected(fusionPort('Dev0.6'));
+  assert.equal(cps.state.supported,false);
+  assert.equal(cps.state.device.needsProof,true);
+  const reference = await readFile(new URL('../../firmware/Dondji-Fusion-Dev0.5.bin',import.meta.url));
+  const proof = () => file('metadata-only-fixture.bin',reference);
+  await assert.rejects(cps.verifyLayout(proof()),/串口版本/);
+  // Synthetic in-memory test input. Never sent to a bootloader or saved.
+  for (const offset of [102476,106956,113110]) reference.write('Dev0.6',offset);
+  reference[100] ^= 1;
+  await assert.rejects(cps.verifyLayout(proof()),/基线/);
+  assert.equal(cps.state.supported,false);
+  reference[100] ^= 1;
+  await assert.rejects(knownFirmware(proof(),'UV-K1'),/SHA-256/);
+  port.locked = true;
+  await assert.rejects(cps.verifyLayout(proof()),/锁定/);
+  port.locked = false;
+  port.memory[0xa158] ^= 1;
+  await assert.rejects(cps.verifyLayout(proof()),/存储/);
+  port.memory[0xa158] ^= 1;
+  await cps.verifyLayout(proof());
+  assert.equal(cps.state.supported,true);
+  await assert.rejects(cps.exportCalibration(),/仅允许配置/);
+  await assert.rejects(cps.readBootImage(),/仅允许配置/);
+  await cps.read();
+  cps.editChannels([1],{name:'验证'});
+  await cps.prepareWrite();
+  await cps.write();
+  assert.equal(decodeChannel(port.memory,1).name,'验证');
+  assert.equal(cps.state.diff.length,0);
+  await cps.disconnect();
+  await cps.connect();
+  assert.equal(cps.state.supported,false);
+  await assert.rejects(cps.read());
+  await cps.disconnect();
+});
+
+test('membership edits commit atomically and preserve membership in all lists',async()=>{
+  const {cps,port} = await connected();
+  await cps.read();
+  assert.throws(()=>cps.updateMembership(2,[1],[1024]),/全部列表/);
+  assert.equal(cps.state.diff.length,0);
+  assert.equal(cps.state.channels[0].scanList,24);
+  assert.equal(port.writes.length,0);
+  await cps.disconnect();
+});

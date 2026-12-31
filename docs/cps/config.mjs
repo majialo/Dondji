@@ -3,8 +3,8 @@ import { ascii, CHUNK, equal, hex, view } from './protocol.mjs';
 import { ATTR_BASE, CHANNEL_COUNT, channelFields, clearChannel, decodeChannel, editChannel, NAME_BASE } from './channels.mjs';
 import { decodeSettings, restoreSettings, settingWriteMasks } from './settings.mjs';
 
-// Both builds use the original archive schema. Bind the source version to its SPI marker.
-const markers = new Map([['F4HWN Dev0.4', 'Dev0.4'], ['F4HWN Dev0.5', 'Dev0.5']]);
+// Discovery and SPI must agree. This check alone never authorizes a device.
+export const fusionIdentity = version => typeof version === 'string' && /^F4HWN Dev[0-9]\.[0-9]$/.test(version);
 export const CONFIG_LAYOUT = 'fusion-dev0.4-7bc024e3';
 export const CONTACT_BASE = 0x11000;
 export const CALIBRATION_BASE = 0x10000;
@@ -16,11 +16,11 @@ const CONFIG_SIZE = CONTACT_BASE + 0x1000;
 const MAGIC = new TextEncoder().encode('MDCA');
 const editableFields = channelFields.filter(field => !field.readonly);
 export const emptyImage = () => new Uint8Array(CONFIG_SIZE).fill(255);
-export const activeLayout = version => markers.has(version);
+
 
 export function matchesLayout(marker, flags, version) {
   // 0xA160 is written by SETTINGS_InitEEPROM. 0xA158 is SETTINGS_WriteBuildOptions.
-  return activeLayout(version) && ascii(marker) === markers.get(version) && flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
+  return fusionIdentity(version) && marker.length === 16 && 'F4HWN ' + ascii(marker) === version && flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
 }
 
 export async function readImage(radio, progress, version) {
@@ -50,7 +50,7 @@ export async function exportImage(image) {
 
 export async function importImage(text) {
   const archive = JSON.parse(text);
-  if (archive?.format !== CONFIG_LAYOUT || !activeLayout(archive.version) || archive.regions?.length !== REGIONS.length) {
+  if (archive?.format !== CONFIG_LAYOUT || !fusionIdentity(archive.version) || archive.regions?.length !== REGIONS.length) {
     throw new Error('备份版本或配置布局不受支持');
   }
   const image = emptyImage();

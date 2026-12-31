@@ -76,12 +76,11 @@ try {
   await page.locator('dialog button[type=submit]').click();
   await page.locator('dialog').waitFor({ state:'hidden' });
   assert.equal(await page.getByRole('alert').filter({ hasText: '失败' }).count(), 0);
-  await action('page-scans').click();
-  await page.locator('#scan-id').selectOption('24');
+  await page.locator('#filter-list').selectOption('24');
   await page.getByText('共 2 个信道，2 个参与扫描', { exact: false }).waitFor();
   await action('page-contacts').click();
   await page.getByText('TEST1', { exact: true }).waitFor();
-  await action('page-tools').click();
+  await action('page-device').click();
   for (const [label, path] of [['Dev0.5','Dondji-Fusion-Dev0.5.bin'],['Dev0.4','Dondji.fusion.bin']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('下载 ' + label,{exact:true}).click()]);
     assert.deepEqual(await readFile(await download.path()), await readFile(new URL('../../firmware/' + path, import.meta.url)));
@@ -117,17 +116,17 @@ try {
   await action('theme').click();
   const theme = await page.locator('html').getAttribute('data-theme');
   assert.ok(['light','dark'].includes(theme));
-  await page.setViewportSize({width:375,height:740});
+  await page.setViewportSize({width:1280,height:720});
   await action('page-channels').click();
-  assert.equal(await page.locator('nav button:visible').count(), 6);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  assert.equal(await page.locator('nav button:visible').count(), 4);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1280);
   assert.ok(await page.locator('main .scroll').evaluate(el => el.scrollWidth > el.clientWidth));
   await action('logs').click();
   await page.locator('#logs').getByText('完整读回一致', { exact: false }).waitFor();
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(network, []);
   assert.deepEqual(missing, []);
-  console.log('Chromium passed: Web Serial picker simulation, full device read, 1024 rows, search, validation, preview and readback, XLSX export/import, scan lists, contacts, LCD conversion and verified write, settings, theme and layout at 1366×800 and 375×740. No external requests or page errors.');
+  console.log('Chromium passed: Web Serial picker simulation, full device read, 1024 rows, search, validation, preview and readback, XLSX export/import, scan lists, contacts, LCD conversion and verified write, settings, theme and layout at 1366×800 and 1280×720. No external requests or page errors.');
 } finally {
   await browser.close();
   await rm(downloads, { recursive: true, force: true });

@@ -2,7 +2,7 @@
  * Bootloader command sequence based on docs/js/flash.js (2026 BD1AHN).
  */
 import { ascii, equal, hex, view } from './protocol.mjs';
-import { sha256 } from './config.mjs';
+import { fusionIdentity, sha256 } from './config.mjs';
 
 export const FONT_ADDRESS = 0x024000;
 export const LOGO_ADDRESS = 0x1ff000;
@@ -12,6 +12,25 @@ export const DEV05_SHA256 = 'da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b0
 const logoHeader = Uint8Array.of(0x44, 0x4f, 0x4e, 0x44, 0x4a, 0x49, 1, 0);
 const fontSize = 205367;
 const fontIndex = 162384;
+
+// Configuration only. Both reference builds have the same bytes outside three
+// six-byte version strings and the eleven-byte __DATE__ literal. Never use this
+// comparison for programming: knownFirmware requires a digest of the entire file.
+export async function verifyConfigurationBuild(file, version) {
+  if (!fusionIdentity(version) || file?.size !== 113720) throw new Error('无法确认配置布局：固件长度或标识不匹配');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const marker = new TextEncoder().encode(version.slice(6));
+  for (const start of [102476,106956,113110]) {
+    if (!equal(bytes.subarray(start,start+6),marker)) throw new Error('所选固件与串口版本不一致');
+  }
+  const date = ascii(bytes.subarray(107988,107999));
+  if (!/^[A-Z][a-z]{2} [ 0-3][0-9] [0-9]{4}$/.test(date)) throw new Error('固件构建日期格式错误');
+  const body = new Blob([bytes.subarray(0,102476),bytes.subarray(102482,106956),
+    bytes.subarray(106962,107988),bytes.subarray(107999,113110),bytes.subarray(113116)]);
+  if (await sha256(await body.arrayBuffer()) !== '696ad9ac7a9e8ae47d73776e18a392bdbd11f47e04015f5b01bc2d404bb0a967') {
+    throw new Error('固件程序或数据与已验证布局基线不同，无法确认兼容性');
+  }
+}
 
 export async function knownFirmware(file, model) {
   if (!['UV-K1', 'UV-K5(8) V3', 'UV-K6 V3'].includes(model)) throw new Error('请先核对并选择兼容机型');

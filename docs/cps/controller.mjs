@@ -2,16 +2,16 @@
 import { Radio, SerialLink, equal } from './protocol.mjs';
 import { ALL_LISTS, CHANNEL_COUNT, LIST_COUNT, channelFields, clearChannel, decodeChannel, editChannel } from './channels.mjs';
 import { decodeSettings, editSetting } from './settings.mjs';
-import { CALIBRATION_BASE, CALIBRATION_SIZE, activeLayout, channelValues, configurationPlan, decodeContacts, deltaChunks, encodeContacts, exportImage, importImage,
+import { CALIBRATION_BASE, CALIBRATION_SIZE, fusionIdentity, channelValues, configurationPlan, decodeContacts, deltaChunks, encodeContacts, exportImage, importImage,
   matchesLayout, previewDiff, readImage, restoreImage, verifyAndWrite } from './config.mjs';
 import { channelRows, contactRows, spreadsheet, writeCsv } from './spreadsheet.mjs';
-import { FONT_ADDRESS, LOGO_ADDRESS, LOGO_LENGTH, imageToLogo, knownFirmware, loadFont, logoPreview, programFirmware } from './resources.mjs';
+import { FONT_ADDRESS, LOGO_ADDRESS, LOGO_LENGTH, imageToLogo, knownFirmware, loadFont, logoPreview, programFirmware, verifyConfigurationBuild } from './resources.mjs';
 
 const BACKUP_KEY = 'fusion-cps-automatic-config-backup';
 const LISTS_KEY = 'fusion-cps-scan-list-labels';
 const modelName = '需核对机身标签';
 const limitations = [
-  { title: '兼容版本', detail: '仅对确认布局的 Fusion Dev0.4 和 Dev0.5 开放配置写入。串口可识别固件版本，机型以 UV-K1、UV-K5(8) V3 或 UV-K6 V3 机身标签为准。设备端 UART 回复使用固定结束校验字，同一版本标识不能区分所有构建。' },
+  { title: '兼容版本', detail: 'Dev0.4 和 Dev0.5 已验证。仅版本与构建日期变化的同布局版本可用本机对应 BIN 核验配置兼容性。串口可识别固件版本，机型以 UV-K1、UV-K5(8) V3 或 UV-K6 V3 机身标签为准。设备端 UART 回复使用固定结束校验字，同一版本标识不能区分所有构建。' },
   { title: '卫星多普勒与 NOAA SAME', detail: '该固件的参数、接收状态及事件记录由设备端处理。当前 UART 命令没有相应设置或调试数据接口，请在设备上操作。' },
   { title: '设备保护', detail: '配置恢复仅应用已映射的用户设置和信道内容。普通写频保留射频校准、设备专属数据、发射保护和保留位。新建信道继承目标槽位的发射锁。校准可单独导出。' },
   { title: '真机验收', detail: 'K1 与 K5(8)/K6 V3 的串口读写、重启持久性、刷机及资源写入待真机验收。' },
@@ -157,8 +157,9 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     return radio;
   }
 
-  async function refreshSession() {
+  async function refreshSession(configuration = false) {
     const device = requireDevice();
+    if (!configuration && state.device.configurationOnly) throw new Error('当前设备仅允许配置操作');
     const version = await device.identify();
     if (version.version !== state.device.version || version.locked || version.customKey || !version.standardReply || !await validLayout(device, version.version)) {
       state.supported = freshDeviceRead = false;
@@ -180,7 +181,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     storage.setItem(BACKUP_KEY, archive);
     if (storage.getItem(BACKUP_KEY) !== archive) throw new Error('无法确认写入前备份');
     state.hasAutomaticBackup = true;
-    log('已保存写入前配置备份，可在设备与备份中导出');
+    log('已保存写入前配置备份，可在设备与维护中导出');
   }
 
   async function writeResource(address, target, progress) {
@@ -207,11 +208,14 @@ export function createController({ serial = globalThis.navigator?.serial, storag
         const found = await radio.identify();
         const device = { version: found.version, model: modelName, reason: '' };
         state.device = device;
-        if (!activeLayout(found.version) || !found.standardReply) device.reason = '未知固件，仅显示设备信息。';
+        if (!fusionIdentity(found.version) || !found.standardReply) device.reason = '未知固件，仅显示设备信息。';
         else if (found.locked || found.customKey) device.reason = '设备报告已锁定或启用了自定义访问密钥。';
         else {
-          state.supported = await validLayout(radio, found.version);
-          device.reason = state.supported ? '版本与配置布局一致。请核对机身标签。' : '构建标记或配置布局与串口版本不符。';
+          const matches = await validLayout(radio, found.version);
+          device.needsProof = matches && !['F4HWN Dev0.4','F4HWN Dev0.5'].includes(found.version);
+          state.supported = matches && !device.needsProof;
+          device.reason = device.needsProof ? '请提供当前设备对应的原始 BIN，仅在本地核验布局。串口无法验证设备内实际运行的程序。' :
+            state.supported ? '版本与配置布局一致。请核对机身标签。' : '构建标记或配置布局与串口版本不符。';
         }
         if (!portLink?.active) throw new Error('设备连接已断开');
         state.connected = true;
@@ -221,9 +225,25 @@ export function createController({ serial = globalThis.navigator?.serial, storag
         throw error;
       }
     }),
+    verifyLayout: file => run('核验配置布局', async () => {
+      const device = state.device;
+      const session = radio;
+      if (!state.connected || !device?.needsProof || !session) throw new Error('无需核验或设备未连接');
+      await verifyConfigurationBuild(file, device.version);
+      const found = await session.identify();
+      if (found.version !== device.version || !found.standardReply || found.locked || found.customKey ||
+          !await validLayout(session,found.version) || !state.connected || session !== radio) {
+        throw new Error('设备身份、锁定状态或存储标记发生变化，请重新连接');
+      }
+      device.needsProof = false;
+      device.configurationOnly = true;
+      state.supported = true;
+      device.reason = '所选固件与基线程序一致，仅允许配置操作。请先读取设备。';
+      log(device.reason,'success');
+    }),
     disconnect: () => run('断开设备', async () => { await closeLink(); log('串口已断开'); }),
     read: () => run('读取设备配置', async progress => {
-      const device = await refreshSession();
+      const device = await refreshSession(true);
       const read = await readImage(device, progress, state.device.version);
       freshDeviceRead = true;
       state.source = `设备 · ${state.device.version}`;
@@ -245,6 +265,19 @@ export function createController({ serial = globalThis.navigator?.serial, storag
       else clearChannel(next, to);
     }); },
     clearChannels(ids) { mutate(next => { for (const id of new Set(ids)) clearChannel(next, id); }); },
+    updateMembership(id, add, remove) {
+      mutate(next => {
+        if (!Number.isInteger(id) || id < 1 || id > LIST_COUNT) throw new Error('扫描列表编号无效');
+        for (const [channels, destination] of [[add,id],[remove,0]]) {
+          for (const channel of channels) {
+            const current = decodeChannel(next, channel);
+            if (!current.rx || current.scanList === ALL_LISTS) throw new Error('不能移动空信道或全部列表成员');
+            if (!destination && current.scanList !== id) throw new Error('信道已不在当前列表');
+            editChannel(next, channel, { scanList: destination });
+          }
+        }
+      });
+    },
     renameScanList(id, name) {
       const label = String(name).trim();
       if (!Number.isInteger(id) || id < 1 || id > LIST_COUNT || !label || label.length > 40) throw new Error('列表名称须为 1 至 40 个字符');
@@ -320,7 +353,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
       const pending = preview;
       preview = null;
       if (!pending || pending.original !== original || pending.image !== image || !freshDeviceRead) throw new Error('请先检查写入预览');
-      const device = await refreshSession();
+      const device = await refreshSession(true);
       const live = await readImage(device, (done, total) => progress(done, total, '读取写入前备份'), state.device.version);
       if (!equal(live, original)) {
         freshDeviceRead = false;

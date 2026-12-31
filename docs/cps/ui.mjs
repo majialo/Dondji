@@ -27,9 +27,11 @@ const icon = name => paths[name] ? `<svg viewBox="0 0 24 24" fill="none" stroke=
 const btn = (action, label, enabled = true, style = '', symbol = '') =>
   `<button type="button" data-action="${esc(action)}" class="${style}" ${enabled ? '' : 'disabled'}>${icon(symbol)}${esc(label)}</button>`
 const option = (value, text, current) => `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(text)}</option>`
-const pages = {device:'设备与备份', channels:'信道管理', scans:'扫描列表', contacts:'MDC1200 通讯录', settings:'全局与 VFO', tools:'固件与资源'}
+const pages = {channels:'信道与扫描', settings:'全局与 VFO', contacts:'MDC1200 通讯录', device:'设备与维护'}
+const expanded = new Set()
 let page = 'device'
 const positions = new Map()
+let sectionIndex = 0
 let contactQuery = '', previousHeader = ''
 function rememberPosition() {
   const table = main.querySelector('.scroll')
@@ -38,17 +40,22 @@ function rememberPosition() {
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 try { theme = localStorage.getItem('fusion-cps-theme') || theme } catch {}
 document.documentElement.dataset.theme = theme
-let localError = '', logsOpen = false, submitAction, scanId = 1, bootPreview
+let localError = '', logsOpen = false, submitAction, bootPreview
 let query = '', usage = '', list = '', order = 'id', direction = 1
+let rangeAnchor, cachedResults
 const selected = new Set()
 const resetSelection = () => {
+  sectionIndex = 0
   positions.clear()
   contactQuery = ''
+  rangeAnchor = cachedResults = null
   selected.clear()
   query = usage = list = ''
-  scanId = 1
+  order = 'id'
+  direction = 1
 }
 const ready = s => !!(s.connected && s.supported)
+const resourcesReady = s => ready(s) && !s.device.configurationOnly
 const connectButton = s => btn(s.connected ? 'disconnect' : 'connect', s.connected ? '断开连接' : '连接设备', !!(s.connected || s.canSerial), s.connected ? '' : 'primary', 'plug')
 const countUsed = s => s.channels?.filter(c => c.rx).length
 const countLabel = s => s.channels ? `${countUsed(s)} / ${s.channels.length} 个信道` : '未载入配置'
@@ -62,8 +69,9 @@ function devicePage(s) {
     <dl><dt>连接状态</dt><dd>${s.connected ? s.supported ? '已连接' : '设备未通过检查' : '未连接'}</dd>
     <dt>设备型号</dt><dd>${esc(s.device?.model || '待核对')}</dd>
     <dt>固件版本</dt><dd>${esc(s.device?.version || '未读取')}</dd></dl>
-    ${s.device?.reason ? `<p class="warn">${esc(s.device.reason)}</p>` : ''}
-    ${s.capabilities.calibration ? `<div class="actions">${btn('calibration','导出校准数据',ready(s))}</div>` : ''}`)
+    ${s.connected && s.device?.reason ? `<p class="${s.supported ? 'muted' : 'warn'}">${esc(s.device.reason)}</p>` : ''}
+    ${s.connected && s.device?.needsProof ? btn('verify-layout','选择本机固件核验布局…') : ''}
+    ${s.capabilities.calibration ? `<div class="actions">${btn('calibration','导出校准数据',resourcesReady(s))}</div>` : ''}`)
   const backup = panel('配置备份','backup',`
     <dl><dt>配置来源</dt><dd>${esc(s.source || '尚未载入')}</dd>
     <dt>信道使用</dt><dd>${esc(countLabel(s))}</dd>
@@ -71,14 +79,16 @@ function devicePage(s) {
     <div class="actions">${btn('backup-in','导入备份',true,'','read')}${btn('backup-out','导出备份',!!s.channels,'','write')}
     ${s.hasAutomaticBackup ? btn('automatic-out','导出自动备份') : ''}</div>`)
   return `<div class="stack"><div class="grid">${device}${backup}</div>
-    <details class="panel"><summary>连接与使用帮助</summary><div class="steps">
+    ${toolsPage(s)}
+    <details id="help" class="panel"><summary>连接与使用帮助</summary><div class="steps">
     <div><b>连接并读取</b><p>使用写频线连接对讲机，在浏览器中选择相应的串口。</p></div>
     <div><b>备份并编辑</b><p>先导出原始备份。编辑信道、扫描列表和全局设置时，变更保留在本页。</p></div>
     <div><b>核对并写入</b><p>预览变更，确认设备和配置无误。写入完成前请保持供电与连接。</p></div>
     </div>
     <p>请在 HTTPS 或 localhost 下使用支持 Web Serial 的桌面版 Chrome 或 Edge。串口被占用时，关闭其他写频软件后重试。</p>
     <p><a href="../fusion/Fusion-Dev0.4.pdf" target="_blank" rel="noopener">打开 Dev0.4 使用手册 ↗</a></p></details>
-    ${s.limitations.length ? panel('功能与限制','',s.limitations.map(item => `<div><b>${esc(item.title)}</b><p>${esc(item.detail)}</p></div>`).join('')) : ''}
+    <details id="limits" class="panel"><summary>兼容性与限制</summary>
+    ${s.limitations.map(item => `<p><b>${esc(item.title)}</b> · ${esc(item.detail)}</p>`).join('')}</details>
     </div>`
 }
 
@@ -142,8 +152,11 @@ function editContact(contacts, index = contacts.length) {
 
 function settingsPage(s) {
   if (!s.settings) return empty()
-  return `<div class="stack">${s.settings.map((group,i) => panel(group.label,'',`
-    <div class="fields">${group.fields.map((f,j) => inputField(f,f.value,`s${i}-${j}`)).join('')}</div>`)).join('')}</div>`
+  return `<div class="settings-layout">
+    <div id="groups" role="group" aria-label="定位设置">${s.settings.map((g,i) =>
+      `<button data-group="${i}">${esc(g.label)}</button>`).join('')}</div>
+    <div class="stack">${s.settings.map((group,i) => panel(group.label,'',`
+    <div class="fields">${group.fields.map((f,j) => inputField(f,f.value,`s${i}-${j}`)).join('')}</div>`)).join('')}</div></div>`
 }
 
 function display(field, value) {
@@ -172,6 +185,10 @@ function selectionBar(visible = selected.size) {
 function channelTable(s) {
   const rows = filtered(s)
   const columns = s.channelFields.filter(f => f.key !== 'id')
+  if (list) {
+    const rank = key => key === 'name' ? 0 : ['scanList','scanExcluded'].includes(key) ? 1 : 2
+    columns.sort((a,b) => rank(a.key) - rank(b.key))
+  }
   const header = f => `<th aria-sort="${order !== f.key ? 'none' : direction === 1 ? 'ascending' : 'descending'}">${btn('sort-' + f.key,f.label + (order === f.key ? direction === 1 ? ' ↑' : ' ↓' : ''),true,'flat')}</th>`
   return `<div class="scroll"><table id="channels"><thead><tr>
     <th><input type="checkbox" aria-label="选择所有筛选结果" id="select-all" ${rows.length ? '' : 'disabled'}></th>
@@ -179,18 +196,33 @@ function channelTable(s) {
     <tbody>${rows.map(c => `<tr data-id="${c.id}" class="${selected.has(c.id) ? 'selected' : ''}">
       <td><input aria-label="选择信道 ${c.id}" type="checkbox" data-select="${c.id}" ${selected.has(c.id) ? 'checked' : ''}></td>
       <td>${btn('edit-' + c.id,String(c.id).padStart(3,'0'),true,'link mono')}</td>
-      ${columns.map(f => `<td class="${['rx','tx','offset'].includes(f.key) ? 'mono' : ''}">${c.rx ? esc(display(f,c[f.key])) : f.key === 'name' ? '<small>空信道</small>' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      ${c.rx ? columns.map(f => `<td class="${['rx','tx','offset'].includes(f.key) ? 'mono' : ''}">${esc(display(f,c[f.key]))}</td>`).join('')
+        : `<td><small>空信道</small></td><td colspan="${columns.length-1}"></td>`}</tr>`).join('')}</tbody></table>
     ${rows.length ? '' : '<p class="empty">没有符合条件的信道</p>'}</div>
-    <div class="toolbar row"><small>显示 ${rows.length} / ${s.channels.length} 个信道</small><small class="spacer">点击编号编辑 · 双击行打开</small></div>`
+    <div class="toolbar row"><small>显示 ${rows.length} / ${s.channels.length} 个信道</small><small class="spacer">/ 搜索 · ↑ ↓ 移动 · Shift 多选 · 空格勾选 · Enter 编辑</small></div>`
+}
+// The controller replaces the channel array on every configuration edit.
+// Reuse the last table across workspace switches and theme/log updates only.
+function mountResults(s) {
+  const container = $('#results')
+  if (!container) return
+  const key = JSON.stringify([order,direction,list,usage,query])
+  if (cachedResults?.channels === s.channels && cachedResults.key === key) {
+    container.replaceWith(cachedResults.node)
+  } else {
+    container.innerHTML = channelTable(s)
+    cachedResults = {key,channels:s.channels,node:container}
+  }
 }
 function updateSelection() {
   const all = $('#select-all')
   if (!all) return
-  const rows = document.querySelectorAll('[data-select]')
+  const rows = main.querySelectorAll('[data-select]')
   let checked = 0
   for (const checkbox of rows) {
-    checkbox.checked = selected.has(+checkbox.dataset.select)
-    checkbox.closest('tr').classList.toggle('selected',checkbox.checked)
+    const active = selected.has(+checkbox.dataset.select)
+    if (checkbox.checked !== active) checkbox.checked = active
+    checkbox.closest('tr').classList.toggle('selected',active)
     if (checkbox.checked) checked++
   }
   all.checked = checked > 0 && checked === rows.length
@@ -199,45 +231,36 @@ function updateSelection() {
 }
 function channelsPage(s) {
   if (!s.channels) return empty()
+  const group = s.scanLists.find(g => g.id === +list)
+  const members = group && s.channels.filter(c => c.rx && [group.id,25].includes(+c.scanList))
   const groups = [{id:0,name:'关闭'},...s.scanLists,{id:25,name:'全部列表'}]
   return `<section class="panel table-panel">
-    <div class="row toolbar"><input type="search" id="query" aria-label="搜索信道" placeholder="搜索编号、名称或频率" value="${esc(query)}">
+    <div class="row toolbar"><input type="search" id="query" aria-label="搜索信道" placeholder="/ 搜索编号、名称或频率" value="${esc(query)}">
     <select id="usage" aria-label="使用状态">${option('','全部信道',usage)}${option('used','已使用',usage)}${option('empty','空信道',usage)}</select>
-    <select id="filter-list" aria-label="筛选扫描列表">${option('','不限扫描列表',list)}${groups.map(g => option(g.id,`${g.id} · ${g.name}`,list)).join('')}</select>
-    ${s.scanLists.some(g => g.id === +list) ? btn('list-members','管理成员') : ''}
-    ${btn('reset','重置筛选',true,'link')}</div>
+    <select id="filter-list" aria-label="扫描列表">${option('','扫描列表 · 不限',list)}${groups.map(g => option(g.id,`${g.id} · ${g.name}${g.count == null ? '' : ' (' + g.count + ')'}`,list)).join('')}</select>
+    ${btn('reset','重置筛选',Boolean(query || list || usage),'link')}</div>
+    ${group ? `<div class="row toolbar scan-context">${icon('scans')}
+      <span>共 ${members.length} 个信道，${group.count} 个参与扫描</span>
+      ${btn('rename','重命名')}${btn('members','管理成员',true,'primary')}</div>` : ''}
     <div class="row toolbar" id="selection">${selectionBar()}</div>
-    <div id="results">${channelTable(s)}</div></section>`
+    <div id="results"></div></section>`
 }
-function scansPage(s) {
-  if (!s.channels || !s.scanLists.length) return empty()
-  const current = s.scanLists.find(g => g.id === scanId)
-  const members = s.channels.filter(c => c.rx && [+current.id,25].includes(+c.scanList))
-  return `<section class="panel table-panel"><div class="toolbar row">
-    <label>扫描列表<select id="scan-id">${s.scanLists.map(g => option(g.id,`${g.id} · ${g.name} (${g.count})`,scanId)).join('')}</select></label>
-    ${btn('rename','重命名')}${btn('members','管理成员',true,'primary')}</div>
-    <p class="toolbar">共 ${members.length} 个信道，${current.count} 个参与扫描。归属「全部列表」的信道显示在每个列表中。</p>
-    <div class="scroll"><table><thead><tr><th>编号</th><th>名称</th><th>接收 MHz</th><th>发射 MHz</th><th>归属</th></tr></thead>
-    <tbody>${members.map(c => `<tr><td>${btn('edit-' + c.id,c.id,true,'link')}</td><td>${esc(c.name)}</td><td>${esc(c.rx)}</td><td>${esc(c.tx)}</td><td>${+c.scanList === 25 ? '全部列表' : '本列表'}${c.scanExcluded ? ' · 跳过' : ''}</td></tr>`).join('')}</tbody></table>
-    ${members.length ? '' : '<p class="empty">此列表暂无信道</p>'}</div></section>`
-}
-
 function toolsPage(s) {
   const {firmware,font,bootImage} = s.capabilities
   const upgrade = panel('固件升级','tools',`
     <p>请核对机身标签并备份配置。进入 Bootloader 模式后重新选择串口，升级期间禁止断电。升级后请先重启并重新读取配置，核对锁键、菜单锁及反色设置。</p>
     <div class="actions"><a href="../firmware/Dondji-Fusion-Dev0.5.bin" download>下载 Dev0.5</a>
     <a href="../firmware/Dondji.fusion.bin" download>下载 Dev0.4</a>
-    ${firmware ? s.connected ? btn('disconnect','断开连接') : btn('flash','选择固件…',!!s.canSerial) : '<small>当前不可升级</small>'}</div>`)
+    ${firmware ? s.connected ? '<small>请先在顶栏断开连接，再选择固件。</small>' : btn('flash','选择固件…',!!s.canSerial) : '<small>当前不可升级</small>'}</div>`)
   const fonts = panel('中文字库','backup',`
     <p>请确认设备与字库兼容，写入时保持连接。</p>
     <div class="actions"><a href="../fonts/cn_font.bin" download>下载中文字库</a>
-    ${font ? btn('font','选择字库…',ready(s)) : '<small>当前不可写入</small>'}</div>`)
+    ${font ? btn('font','选择字库…',resourcesReady(s)) : '<small>当前不可写入</small>'}</div>`)
   const boot = bootImage ? panel('开机画面','device',`
     <p>单色画面 · 128 × 64 像素</p>
     ${bootPreview ? `<img class="boot" src="${esc(bootPreview.url)}" alt="开机画面预览">` : ''}
-    <div class="actions">${btn('boot-read','读取画面',ready(s))}${btn('boot-preview','选择图片…')}
-    ${btn('boot-write','写入画面',ready(s) && !!bootPreview?.local,'primary')}</div>`) : ''
+    <div class="actions">${btn('boot-read','读取画面',resourcesReady(s))}${btn('boot-preview','选择图片…')}
+    ${btn('boot-write','写入画面',resourcesReady(s) && !!bootPreview?.local,'primary')}</div>`) : ''
   return `<div class="grid">${upgrade}${fonts}${boot}</div>`
 }
 
@@ -249,6 +272,7 @@ function syncSettings(s) {
   if (inputs.length !== fields.length || fields.some((f,i) => f.key !== inputs[i].dataset.field)) return false
   inputs.forEach((input,i) => {
     const field = fields[i]
+    if (input.dataset.draft && !input.validity.valid) return
     if (field.type === 'checkbox') input.checked = !!field.value
     else if (String(field.value) !== input.value) input.value = field.value ?? ''
     input.disabled = !!field.readonly
@@ -256,15 +280,12 @@ function syncSettings(s) {
   return true
 }
 
-const views = {device:devicePage, channels:channelsPage, scans:scansPage, contacts:contactsPage, settings:settingsPage, tools:toolsPage}
+const views = {device:devicePage, channels:channelsPage, contacts:contactsPage, settings:settingsPage}
 function render(s) {
-  const compact = matchMedia('(max-width:760px)').matches
-  const short = {device:'设备', channels:'信道', scans:'扫描', contacts:'通讯录', settings:'设置', tools:'资源'}
   const nav = $('nav')
-  if (nav.dataset.compact !== String(compact)) {
-    nav.dataset.compact = compact
+  if (!nav.childElementCount) {
     nav.innerHTML = Object.entries(pages).map(([key,label]) =>
-      `<button aria-label="${label}" data-action="page-${key}">${icon(key)}${compact ? short[key] : label}</button>`).join('')
+      `<button aria-label="${label}" data-action="page-${key}">${icon(key)}${label}</button>`).join('')
   }
   nav.querySelector('[aria-current]')?.removeAttribute('aria-current')
   nav.querySelector(`[data-action="page-${page}"]`).setAttribute('aria-current','page')
@@ -275,12 +296,15 @@ function render(s) {
   const header = `<span class="status ${connected}">${s.connected ? s.supported ? '已连接' : '未验证' : '未连接'}</span>
     <span class="muted truncate">${esc(s.device?.version || '')}</span>
     <div class="spacer"></div>${connectButton(s)}
-    ${btn('read','读取配置',ready(s),'','read')}${btn('prepare','预览写入',!!s.canWrite,s.canWrite ? 'primary' : '','write')}
+    ${btn('read','读取配置',ready(s),'','read')}${btn('prepare','预览写入',false,'','write')}
     <button class="flat" data-action="theme" aria-label="切换到${nextTheme === 'dark' ? '深' : '浅'}色模式">${icon(nextTheme)}</button>`
   if (previousHeader !== header) {
     $('header').innerHTML = header
     previousHeader = header
   }
+  const prepare = $('header [data-action=prepare]')
+  prepare.disabled = !s.canWrite
+  prepare.classList.toggle('primary',s.canWrite)
   const busy = s.busy
   const error = localError || s.error
   const progress = busy ? `<div class="row" role="status">${esc(busy.label)}
@@ -299,14 +323,14 @@ function render(s) {
     const [top,x,y] = positions.get(page) || [0,0,0]
     const files = page === 'channels' && s.channels ? `<div class="actions">
       ${btn('channels-in','导入文件')}${btn('csv','导出 CSV')}${s.capabilities.excel ? btn('xlsx','导出 Excel') : ''}</div>` : ''
-    const jump = page === 'settings' && s.settings ? `<select id="section" aria-label="跳转到设置分组">
-      <option value="">定位设置或 VFO 频段…</option>
-      ${s.settings.map((group,i) => option(i,group.label,'')).join('')}</select>` : ''
-    main.innerHTML = `<div class="title"><h1>${pages[page]}</h1>${files}${jump}</div>${views[page](s)}`
+    main.innerHTML = `<div class="title"><h1>${pages[page]}</h1>${files}</div>${views[page](s)}`
+    for (const details of main.querySelectorAll('details')) details.open = expanded.has(details.id)
+    mountResults(s)
     if ($('#contact-query')) filterContacts()
     main.scrollTop = top
     $('main .scroll')?.scrollTo(x,y)
     updateSelection()
+    syncSection()
   }
   const last = s.logs.at(-1)
   $('footer').innerHTML = `<div class="row">${btn('logs',`操作日志 (${s.logs.length}) ${logsOpen ? '⌄' : '⌃'}`,true,'flat','log')}
@@ -347,7 +371,12 @@ function choose(accept, callback) {
 function replaceConfig(action) {
   const apply = async () => {
     await action()
-    if (!cps.state.error) resetSelection()
+    if (!cps.state.error) {
+      resetSelection()
+      main.scrollTop = 0
+      main.querySelector('.scroll')?.scrollTo(0,0)
+      main.querySelectorAll('[data-draft]').forEach(input => delete input.dataset.draft)
+    }
     render(cps.state)
   }
   if (cps.state.channels) confirmChange('替换当前配置','此操作将替换本页的配置和未写入的更改。请先导出备份。',apply)
@@ -397,12 +426,14 @@ function firmware(file) {
     <label><input type="checkbox" required>我已核对机型和固件，设备已进入 Bootloader 模式。</label>`,
     '选择串口并升级',() => cps.flashFirmware(file,$('#model').value),true)
 }
-function manageMembers(s, listId = scanId) {
+function manageMembers(s, listId) {
   const active = s.channels.filter(c => c.rx)
   const member = c => +c.scanList === listId || +c.scanList === 25
   modal('管理扫描列表 ' + listId, `
-    <p>勾选会将信道从原列表移入本列表。取消勾选会关闭该信道的扫描。参与全部列表的信道请在信道管理中修改。</p>
-    <div class="scroll">${active.map(c => `<label class="toolbar">
+    <p>勾选会将信道从原列表移入本列表。取消勾选会关闭该信道的扫描。参与全部列表的信道请在信道表中修改。</p>
+    <div class="row"><input type="search" id="member-query" aria-label="搜索成员" placeholder="搜索编号、名称或频率">
+      <label><input type="checkbox" id="members-only">仅看已选</label><output id="member-count"></output></div>
+    <div class="scroll" id="member-rows">${active.map(c => `<label class="toolbar">
       <input id="member-${c.id}" type="checkbox" ${member(c) ? 'checked' : ''} ${+c.scanList === 25 ? 'disabled' : ''}>
       ${c.id} · ${esc(c.name)} · ${esc(c.rx)} MHz
       <small class="spacer">${+c.scanList === 25 ? '全部列表' : +c.scanList ? '列表 ' + esc(c.scanList) : '关闭'}</small></label>`).join('') || '没有可用信道'}</div>`,
@@ -412,15 +443,83 @@ function manageMembers(s, listId = scanId) {
         const checked = $('#member-' + c.id).checked
         if (checked !== member(c)) (checked ? add : remove).push(c.id)
       }
-      if (add.length) await cps.editChannels(add,{scanList:listId})
-      if (remove.length && !cps.state.error) await cps.editChannels(remove,{scanList:0})
+      if (add.length || remove.length) cps.updateMembership(listId,add,remove)
     })
+  filterMembers()
 }
+
+function filterMembers() {
+  const term = $('#member-query').value.trim().toLowerCase()
+  let total = 0, visible = 0
+  for (const row of dialog.querySelectorAll('#member-rows label')) {
+    const checked = row.querySelector('input').checked
+    if (checked) total++
+    row.hidden = ($('#members-only').checked && !checked) || !row.textContent.toLowerCase().includes(term)
+    if (!row.hidden) visible++
+  }
+  $('#member-count').textContent = `显示 ${visible} · 已选 ${total}`
+}
+
+function navigate(next, push = true) {
+  if (!Object.hasOwn(pages,next) || next === page) return
+  const invalid = main.querySelector('[data-draft]:invalid')
+  if (invalid) {
+    if (!push) history.pushState({workspace:page},'')
+    invalid.reportValidity()
+    return
+  }
+  rememberPosition()
+  page = next
+  if (push) history.pushState({workspace:page},'')
+  render(cps.state)
+  $('nav [aria-current]').focus({preventScroll:true})
+}
+
+history.replaceState({workspace:page},'')
+window.addEventListener('popstate',event => {
+  if (dialog.open || cps.state.busy) {
+    history.pushState({workspace:page},'')
+    if (!cps.state.busy) dialog.close()
+    return
+  }
+  navigate(event.state?.workspace,false)
+})
+
+function syncSection() {
+  if (!$('#groups')) return
+  const panels = [...main.querySelectorAll('.panel')]
+  const edge = main.querySelector('.title').getBoundingClientRect().bottom + 22
+  // Several final groups can be visible together at the scroll limit.
+  const atEnd = main.scrollTop + main.clientHeight >= main.scrollHeight - 1
+  const current = panels[sectionIndex]?.getBoundingClientRect()
+  if (!atEnd || !current || current.top < edge - 26) {
+    sectionIndex = Math.max(0,panels.findLastIndex(panel => panel.getBoundingClientRect().top <= edge))
+  }
+  for (const button of main.querySelectorAll('[data-group]')) {
+    button.setAttribute('aria-pressed',String(+button.dataset.group === sectionIndex))
+  }
+}
+function jumpTo(index) {
+  sectionIndex = index
+  const target = main.querySelectorAll('.panel')[index]
+  target.scrollIntoView({block:'start'})
+  syncSection()
+  target.querySelector('h2').tabIndex = -1
+  target.querySelector('h2').focus({preventScroll:true})
+}
+main.addEventListener('scroll',syncSection)
+main.addEventListener('toggle',event => {
+  const details = event.target
+  if (details.matches('details') && details.isConnected) {
+    if (details.open) expanded.add(details.id)
+    else expanded.delete(details.id)
+  }
+},true)
 
 async function handle(action) {
   const s = cps.state
   const ids = [...selected]
-  const group = s.scanLists.find(g => g.id === scanId)
+  const group = s.scanLists.find(g => g.id === +list)
   if (action.startsWith('contact-')) return editContact(s.contacts,+action.slice(8))
   if (action.startsWith('remove-')) {
     const index = +action.slice(7)
@@ -428,15 +527,14 @@ async function handle(action) {
     return confirmChange('移除联系人',`确认从通讯录移除 ${contact.id} · ${contact.name}？`,
       () => cps.setContacts(s.contacts.filter((_,i) => i !== index)))
   }
-  if (action.startsWith('page-')) {
-    if (page === action.slice(5)) return
-    rememberPosition()
-    page = action.slice(5)
-    render(s)
-    $('nav [aria-current]').focus({preventScroll:true})
+  if (action.startsWith('page-')) return navigate(action.slice(5))
+  if (action.startsWith('edit-')) {
+    edit([+action.slice(5)])
+    dialog.addEventListener('close',() => {
+      main.querySelector(`[data-action="${action}"]`)?.focus({preventScroll:true})
+    },{once:true})
     return
   }
-  if (action.startsWith('edit-')) return edit([+action.slice(5)])
   if (action.startsWith('sort-')) {
     const key = action.slice(5)
     direction = order === key ? -direction : 1
@@ -468,9 +566,8 @@ async function handle(action) {
           if (!cps.state.error) resetSelection()
         }))
     case 'csv': case 'xlsx': return cps.exportChannels(action)
-    case 'list-members': return manageMembers(s,+list)
-    case 'reset': query = usage = list = ''; break
-    case 'deselect': selected.clear(); return updateSelection()
+    case 'reset': query = usage = list = ''; $('#results .scroll').scrollTo(0,0); break
+    case 'deselect': rangeAnchor = null; selected.clear(); return updateSelection()
     case 'edit': return edit(ids)
     case 'add-contact': return editContact(s.contacts)
     case 'contacts-out': return cps.exportContacts()
@@ -500,9 +597,10 @@ async function handle(action) {
       if (!cps.state.error) selected.clear()
     })
     case 'rename':
-      return modal('重命名列表 ' + group.id,`<label>列表名称<input id="rename" value="${esc(group.name)}" required></label>`,
+      return modal('重命名本地列表 ' + group.id,`<label>列表名称<input id="rename" value="${esc(group.name)}" required></label>`,
         '保存名称',() => cps.renameScanList(group.id,$('#rename').value))
-    case 'members': return manageMembers(s)
+    case 'members': return manageMembers(s,group.id)
+    case 'verify-layout': return choose('.bin',file => cps.verifyLayout(file))
     case 'flash': return choose('.bin',firmware)
     case 'font': return choose('.bin',file =>
       confirmChange('确认写入字库',`将使用 ${file.name} 覆盖设备字库。请确认文件与设备匹配，并保持供电与连接。`,() => cps.writeFont(file)))
@@ -519,14 +617,88 @@ async function handle(action) {
 }
 
 document.addEventListener('click',event => {
+  if (event.target.matches('[data-group]')) return jumpTo(+event.target.dataset.group)
   const action = event.target.closest('[data-action]')?.dataset.action
+  if (['read','prepare'].includes(action) && main.querySelector('[data-draft]:invalid')) {
+    main.querySelector('[data-draft]:invalid').reportValidity()
+    return
+  }
   if (action) run(() => handle(action))
 })
+// Ranges follow the visible sort order. Hidden selections are never implicit targets.
+function selectRange(target, checked) {
+  const boxes = [...main.querySelectorAll('[data-select]')]
+  const start = boxes.findIndex(box => +box.dataset.select === rangeAnchor)
+  const end = boxes.indexOf(target)
+  if (start < 0 || end < 0) return
+  for (const box of boxes.slice(Math.min(start,end),Math.max(start,end)+1)) {
+    if (checked) selected.add(+box.dataset.select)
+    else selected.delete(+box.dataset.select)
+  }
+}
+
+main.addEventListener('click',event => {
+  const box = event.target.closest('[data-select]')
+  if (!box) return
+  if (event.shiftKey) selectRange(box,box.checked)
+  rangeAnchor = +box.dataset.select
+})
+
+document.addEventListener('keydown',event => {
+  if (dialog.open || cps.state.busy || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return
+  const key = event.key
+  if (key === '/' && !event.target.matches('input:not([type=checkbox]),select,textarea')) {
+    const search = main.querySelector('input[type=search]')
+    if (search) {
+      event.preventDefault()
+      search.select()
+      search.focus()
+    }
+    return
+  }
+  if (page !== 'channels') return
+  const row = event.target.closest('tr[data-id]')
+  if (!row && event.target.id === 'query' && ['ArrowDown','Enter'].includes(key)) {
+    event.preventDefault()
+    $('#channels tbody button')?.focus()
+    return
+  }
+  if (!row) return
+  const box = row.querySelector('[data-select]')
+  if (key === ' ' || key === 'Enter' || key === 'F2') {
+    event.preventDefault()
+    if (event.repeat) return
+    if (key === ' ') box.click()
+    else row.querySelector('button').click()
+    return
+  }
+  const rows = row.parentElement.rows
+  const step = Math.max(1,Math.floor($('#results .scroll').clientHeight / row.offsetHeight)-2)
+  const index = row.sectionRowIndex
+  const destinations = {Home:0, End:rows.length-1, ArrowUp:index-1, ArrowDown:index+1, PageUp:index-step, PageDown:index+step}
+  if (!Object.hasOwn(destinations,key)) return
+  event.preventDefault()
+  const next = rows[Math.min(rows.length-1,Math.max(0,destinations[key]))]
+  if (event.shiftKey) {
+    rangeAnchor = +row.dataset.id
+    selectRange(next.querySelector('[data-select]'),true)
+    updateSelection()
+  }
+  next.querySelector('button').focus({preventScroll:true})
+  const viewport = $('#results .scroll')
+  const top = $('#channels thead th').getBoundingClientRect().bottom
+  const bottom = viewport.getBoundingClientRect().top + viewport.clientHeight
+  const rect = next.getBoundingClientRect()
+  if (rect.top < top) viewport.scrollTop += rect.top - top
+  else if (rect.bottom > bottom) viewport.scrollTop += rect.bottom - bottom
+})
+
 main.addEventListener('dblclick',event => {
   const row = event.target.closest('tr[data-id]')
   if (row && !event.target.closest('button,input')) edit([+row.dataset.id])
 })
 main.addEventListener('input',event => {
+  if (event.target.dataset.field) event.target.dataset.draft = 'true'
   if (event.target.id === 'contact-query') {
     contactQuery = event.target.value
     main.querySelector('.scroll').scrollTop = 0
@@ -534,17 +706,14 @@ main.addEventListener('input',event => {
   }
   if (event.target.id !== 'query') return
   query = event.target.value
-  $('#results').innerHTML = channelTable(cps.state)
+  $('[data-action=reset]').disabled = !(query || list || usage)
+  mountResults(cps.state)
+  $('#results .scroll').scrollTop = 0
   updateSelection()
 })
 main.addEventListener('change',event => {
   const input = event.target
   const s = cps.state
-  if (input.id === 'section' && input.value !== '') {
-    main.querySelectorAll('.panel')[+input.value].scrollIntoView({block:'start'})
-    input.value = ''
-    return
-  }
   if (input.dataset.select) {
     if (input.checked) selected.add(+input.dataset.select)
     else selected.delete(+input.dataset.select)
@@ -559,14 +728,18 @@ main.addEventListener('change',event => {
   }
   if (input.dataset.field) {
     if (!input.reportValidity()) return
+    delete input.dataset.draft
     const field = s.settings.flatMap(group => group.fields).find(f => f.key === input.dataset.field)
     return run(() => cps.setSetting(field.key,fieldValue(input,field)))
   }
   if (input.id === 'usage') usage = input.value
   else if (input.id === 'filter-list') list = input.value
-  else if (input.id === 'scan-id') scanId = +input.value
   else return
+  $('#results .scroll').scrollTo(0,0)
   render(s)
+})
+dialog.addEventListener('input',event => {
+  if (event.target.matches('#member-query,#members-only,#member-rows input')) filterMembers()
 })
 dialog.addEventListener('change',event => {
   const toggle = event.target
@@ -585,10 +758,9 @@ dialog.addEventListener('submit',event => {
   })
 })
 window.addEventListener('beforeunload',event => {
-  if (cps.state.busy || cps.state.diff.length) {
+  if (cps.state.busy || cps.state.diff.length || main.querySelector('[data-draft]')) {
     event.preventDefault()
     event.returnValue = true
   }
 })
-matchMedia('(max-width:760px)').addEventListener('change',() => render(cps.state))
 cps.subscribe(render)

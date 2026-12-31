@@ -1,6 +1,6 @@
 # Fusion CPS 软件测试与真机验收
 
-网页基线 `109bbb0a`。使用 Node.js 24.22.3、Chromium 156.0.8078.79 和 Playwright Core 1.62.1，在两个模拟版本上分别从网站根入口验证。两份 BIN 均为 113,720 字节。
+桌面工作区基线 `1b0e2c24`。使用 Node.js 24.22.3、Chromium 156.0.8078.79 和 Playwright Core 1.62.1，在两个模拟版本上分别从网站根入口验证。两份 BIN 均为 113,720 字节。
 
 | 版本 | 固件构建 | SHA-256 |
 | --- | --- | --- |
@@ -9,17 +9,21 @@
 
 Dev0.5 取自[交付目录](https://github.com/majialo/Dondji/tree/7a56c00b7a5bca1f4db94337877a6264ed440da7/docs/fusion/Dev0.5)。按交付构建日期从源码重建的固件与交付物逐字节一致。启动文本包含 `EGZUMER+F4HWN Dev0.5`，发现回复使用 `F4HWN Dev0.5`。两个构建的 App 源码一致。串口发现不能证明运行中的固件具有上述哈希。
 
+## 工作区独立验证
+
+[逐项审查与路径对比](NAVIGATION.md)记录了导航迁移、状态恢复和操作次数。独立测试在 1366×800 与 1920×1080 各执行 7 个工作流，涵盖连接及资源去重、导航与历史、跨页草稿、键鼠和冻结列、扫描成员、设置定位及 1,024 个已用信道。与底层测试及两版串口集成测试分别统计。通过 `FUSION_SHOTS` 可指定已有目录保存截图。
+
 ## 软件测试结果
 
 | 检查 | 结果 |
 | --- | --- |
-| Node 测试，包含嵌套用例 | 28 通过，0 失败，0 跳过 |
+| Node 测试，包含嵌套用例 | 30 通过，0 失败，0 跳过 |
 | 双版本 | 双向恢复保留目标版本及校准，备份版本与标记不符、会话中切换版本、未知版本和异常构建选项均拦截。两版浏览器下载逐字节一致。模拟 Bootloader 分别确认全部 445 页，篡改文件在握手前被拒绝。 |
 | 协议 | CRC-16/XMODEM 固定向量、串口分包与同步、回复哨兵与错误 CRC、超时、断开、写入地址和状态均经模拟验证 |
 | 信道与全局 | 全部 1,024 槽位读取、24 个扫描列表及全部模式、六档功率、步进索引、10 Hz 精确频率、两种音码及中文名称、已映射可编辑全局与 VFO 字段均通过 |
 | 配置恢复与写入保护 | 自动备份、差异预览、逐块与完整读回、无备份禁止写入、写前冲突、部分写入、读回不符、保留位和保护区写入拦截均通过 |
 | 资源和刷机 | Fusion BIN 哈希和型号输入检查、模拟 Bootloader 握手和分页、字库结构与模拟写入、LCD 页与位序均通过 |
-| Chromium 集成 | 1366×800 和 375×740 实测布局。通过正式页面和真实应用控制器验证模拟串口连接与读取、搜索、无效频率提示、写入预览与读回、Excel 导出及重新导入、扫描列表、通讯录、全局设置、主题、开机图转换及读写。0 个外部 HTTP 请求，0 个页面异常。 |
+| Chromium 集成 | 1366×800 和 1280×720 实测布局。通过正式页面和真实应用控制器验证模拟串口连接与读取、搜索、无效频率提示、写入预览与读回、Excel 导出及重新导入、扫描列表、通讯录、全局设置、主题、开机图转换及读写。0 个外部 HTTP 请求，0 个页面异常。 |
 | 入口与资源 | `docs/` 跳转至 `/cps/`。新页面同源模块加载成功，测试过程无缺失资源。仓库交付 BIN、字库和 PDF 继续使用原路径。 |
 
 ### 复现
@@ -33,6 +37,7 @@ node --test docs/cps/tests/cps.test.mjs
 ```sh
 npm install --prefix /tmp/fusion-cps-browser --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
 export FUSION_PLAYWRIGHT_PATH=/tmp/fusion-cps-browser/node_modules/playwright-core/index.mjs
+node --test docs/cps/tests/navigation.mjs
 node docs/cps/tests/browser.mjs
 FUSION_MARKER=Dev0.5 node docs/cps/tests/browser.mjs
 ```
