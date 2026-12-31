@@ -1,4 +1,4 @@
-**Fusion Dev0.5** · [Firmware BIN](docs/fusion/Dev0.5/Dondji-Fusion-Dev0.5.bin) · [SHA-256](docs/fusion/Dev0.5/SHA256SUMS) · [Release verification](docs/fusion/Dev0.5/README.md) · [Changelog](CHANGELOG.md)
+**Fusion Dev0.5.1** · [Firmware BIN](firmware/Fusion-Dev0.5.1.bin) · [Releases, checksums and compatibility](firmware/README.md)
 
 <div align="center">
 
@@ -62,11 +62,11 @@ For more information:
 
 ---
 
-## Fusion Dev0.5
+## Fusion
 
 Fusion is the fixed-Chinese edition for supported PY32F071 UV-K1 and UV-K5(8)/K6 V3 hardware. It includes single and dual VFO screens, six power selections, FM broadcast reception, spectrum and frequency scanning, receive-only satellite Doppler tracking, MDC1200 and live DTMF.
 
-The user confirmed reception and parsing of an actual NOAA Required Weekly Test (RWT) broadcast on Dev0.4. Dev0.5 carries the same receiver and passed the software suite. Forecast and warning information should come from official sources. [Acceptance and build results](docs/fusion/Dev0.5/README.md)
+The user confirmed reception and parsing of an actual NOAA Required Weekly Test (RWT) broadcast on Dev0.4. See the release index for subsequent software tests. Forecast and warning information should come from official sources. [Acceptance and build results](firmware/README.md)
 
 | Press F, then | Action | Hold | Action |
 |---|---|---|---|
@@ -75,7 +75,7 @@ The user confirmed reception and parsing of an actual NOAA Required Weekly Test 
 | 4 / 5 / 6 | Frequency detection / NOAA / power | 5 | NOAA SAME |
 | 8 / 9 / * | Reverse / call memory / scan | 7 | Scan list or VFO range |
 
-F+7 is unassigned. For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](docs/fusion/Dev0.5/CPS-HANDOFF.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
+F+7 is unassigned. For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](firmware/README.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
 
 ## LCD preview
 

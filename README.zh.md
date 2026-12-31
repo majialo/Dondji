@@ -1,4 +1,4 @@
-**Fusion Dev0.5** · [固件 BIN](docs/fusion/Dev0.5/Dondji-Fusion-Dev0.5.bin) · [SHA-256](docs/fusion/Dev0.5/SHA256SUMS) · [验收与构建记录](docs/fusion/Dev0.5/README.md) · [版本历史](CHANGELOG.md)
+**Fusion Dev0.5.1** · [固件 BIN](firmware/Fusion-Dev0.5.1.bin) · [发布清单、校验值与兼容性](firmware/README.md)
 
 <div align="center">
 
@@ -63,11 +63,11 @@ https://ethanyan6.github.io/Dondji/
 
 ---
 
-## Fusion Dev0.5
+## Fusion
 
 Fusion 是面向受支持的 PY32F071 版 UV-K1、UV-K5(8) 和 K6 V3 的固定中文固件。提供单守与双守、六档功率、FM 广播、频谱与测频扫描、仅接收的卫星多普勒补偿，以及 MDC1200 和实时 DTMF。
 
-用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的每周例测 RWT。Dev0.5 沿用相同接收实现，现有软件回归通过。实际气象预警仍应通过官方渠道获得。[验收与构建记录](docs/fusion/Dev0.5/README.md)
+用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的每周例测 RWT。后续版本的测试结果见发布清单。实际气象预警仍应通过官方渠道获得。[验收与构建记录](firmware/README.md)
 
 | F 后按键 | 功能 | 长按 | 功能 |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Fusion 是面向受支持的 PY32F071 版 UV-K1、UV-K5(8) 和 K6 V3 的固定�
 | 4 / 5 / 6 | 频率检测 / NOAA / 功率 | 5 | NOAA SAME |
 | 8 / 9 / * | 反转 / 呼叫信道 / 扫描 | 7 | 扫描列表或 VFO 范围 |
 
-F+7 空闲。安装、设置及完整键位见 [Dev0.4 中文操作手册](docs/fusion/Fusion-Dev0.4.pdf)。从 Dev0.4 升级或适配 CPS 前，可阅读[配置兼容性说明](docs/fusion/Dev0.5/CPS-HANDOFF.md)。历史固件及验收记录见 [CHANGELOG.md](CHANGELOG.md)。
+F+7 空闲。安装、设置及完整键位见 [Dev0.4 中文操作手册](docs/fusion/Fusion-Dev0.4.pdf)。从 Dev0.4 升级或适配 CPS 前，可阅读[配置兼容性说明](firmware/README.md)。历史固件及验收记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## LCD 界面
 

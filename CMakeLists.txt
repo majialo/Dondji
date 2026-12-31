@@ -27,12 +27,29 @@ find_package(Git QUIET)
 set(BUILD_COMMIT "unknown")
 if(GIT_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
+        COMMAND "${GIT_EXECUTABLE}" rev-parse --short=8 HEAD
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         OUTPUT_VARIABLE BUILD_COMMIT
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET
     )
+    # Refresh the About build ID on commits in normal and linked worktrees.
+    foreach(ref HEAD @)
+        if(ref STREQUAL "@")
+            execute_process(COMMAND "${GIT_EXECUTABLE}" symbolic-ref -q HEAD
+                WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE ref
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+        endif()
+        if(ref)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --git-path "${ref}"
+                WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE ref_file
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+            get_filename_component(ref_file "${ref_file}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
+            if(EXISTS "${ref_file}")
+                set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ref_file}")
+            endif()
+        endif()
+    endforeach()
     if(NOT BUILD_COMMIT)
         set(BUILD_COMMIT "unknown")
     endif()

@@ -1421,7 +1421,12 @@ static __attribute__((noinline)) void UI_MENU_DrawAbout(void)
     if (gSubMenuSelection == 0) {
         UI_PrintString("Dondji " EDITION_STRING, 0, LCD_WIDTH - 1, 0, 8);
         about_line("Peter Edition", 2);
+#ifdef ENABLE_DOPPLER
+        snprintf(value, sizeof(value), "%s %.8s", VERSION_STRING_2, BuildCommit);
+        about_line(value, 3);
+#else
         about_line(VERSION_STRING_2, 3);
+#endif
         memset(gFrameBuffer[4] + 5, 0x08, 118);
         about_line("(c) 2026 BD1AHN", 5);
         about_line("Apache License 2.0", 6);
