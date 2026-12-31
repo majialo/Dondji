@@ -1,12 +1,20 @@
 # Fusion CPS 软件测试与真机验收
 
-基准 `ee9d65b5`，对应 Fusion Dev0.4 固件构建 `7bc024e3`。验证环境使用 Node.js 24.22.3、Python 3.12.14、Chromium 156.0.8078.79 和 Playwright Core 1.58.2。交付 BIN 的 SHA-256 为 `5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6`，与源分支交付记录一致。
+网页基线 `109bbb0a`。使用 Node.js 24.22.3、Chromium 156.0.8078.79 和 Playwright Core 1.62.1，在两个模拟版本上分别从网站根入口验证。两份 BIN 均为 113,720 字节。
+
+| 版本 | 固件构建 | SHA-256 |
+| --- | --- | --- |
+| Dev0.4 | `7bc024e3` | `5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6` |
+| Dev0.5 | `4f8c22df` | `da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca` |
+
+Dev0.5 取自[交付目录](https://github.com/majialo/Dondji/tree/7a56c00b7a5bca1f4db94337877a6264ed440da7/docs/fusion/Dev0.5)。按交付构建日期从源码重建的固件与交付物逐字节一致。启动文本包含 `EGZUMER+F4HWN Dev0.5`，发现回复使用 `F4HWN Dev0.5`。两个构建的 App 源码一致。串口发现不能证明运行中的固件具有上述哈希。
 
 ## 软件测试结果
 
 | 检查 | 结果 |
 | --- | --- |
-| Node 测试，包含嵌套用例 | 22 通过，0 失败，0 跳过 |
+| Node 测试，包含嵌套用例 | 28 通过，0 失败，0 跳过 |
+| 双版本 | 双向恢复保留目标版本及校准，备份版本与标记不符、会话中切换版本、未知版本和异常构建选项均拦截。两版浏览器下载逐字节一致。模拟 Bootloader 分别确认全部 445 页，篡改文件在握手前被拒绝。 |
 | 协议 | CRC-16/XMODEM 固定向量、串口分包与同步、回复哨兵与错误 CRC、超时、断开、写入地址和状态均经模拟验证 |
 | 信道与全局 | 全部 1,024 槽位读取、24 个扫描列表及全部模式、六档功率、步进索引、10 Hz 精确频率、两种音码及中文名称、已映射可编辑全局与 VFO 字段均通过 |
 | 配置恢复与写入保护 | 自动备份、差异预览、逐块与完整读回、无备份禁止写入、写前冲突、部分写入、读回不符、保留位和保护区写入拦截均通过 |
@@ -23,9 +31,10 @@ node --test docs/cps/tests/cps.test.mjs
 浏览器测试需要已有的 Chromium 和 Playwright Core。安装测试依赖可放到仓库外，在运行本地服务器后执行：
 
 ```sh
-npm install --prefix /tmp/fusion-cps-browser --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
-FUSION_PLAYWRIGHT_PATH=/tmp/fusion-cps-browser/node_modules/playwright-core/index.mjs \
-  node docs/cps/tests/browser.mjs
+npm install --prefix /tmp/fusion-cps-browser --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+export FUSION_PLAYWRIGHT_PATH=/tmp/fusion-cps-browser/node_modules/playwright-core/index.mjs
+node docs/cps/tests/browser.mjs
+FUSION_MARKER=Dev0.5 node docs/cps/tests/browser.mjs
 ```
 
 默认 Chromium 路径为 `/usr/bin/chromium`，可通过 `FUSION_CHROMIUM` 指定。测试通过浏览器拦截注入模拟串口，不要求登录、物理设备或公开站点。模拟回复遵循固件的 `FFFF` 结束校验。此测试无法保证在固件实际回传损坏数据且恰好通过字段、地址和完整读回检查时识别出所有传输错误。
@@ -36,7 +45,7 @@ FUSION_PLAYWRIGHT_PATH=/tmp/fusion-cps-browser/node_modules/playwright-core/inde
 
 | 操作 | 通过条件 | UV-K1 | UV-K6 V3 |
 | --- | --- | --- | --- |
-| USB 串口识别、连接、断开和重连 | 设备进入正常模式后返回 `F4HWN Dev0.4`，识别布局并且端口可释放。另测未知固件停留在身份查看。 | 待验收 | 待验收 |
+| USB 串口识别、连接、断开和重连 | 设备进入正常模式后返回 `F4HWN Dev0.4` 或 `F4HWN Dev0.5`，识别布局并且端口可释放。另测未知固件停留在身份查看。 | 待验收 | 待验收 |
 | 读取配置、独立校准备份 | 读出 1,024 个槽位与 512 B 本机校准，核对实际信道、频率、名称和全局选项。 | 待验收 | 待验收 |
 | 精确写频、功率及扫描 | 选测试槽验证偏离步进的 10 Hz 频点、UTF-8 名称、两种亚音。核对六档功率、列表 1/24/全部及繁忙锁，重启后读回。核对会话排除位在重启后复位。 | 待验收 | 待验收 |
 | 写入前备份与保护 | 完整读取前后配置和独立校准。校准、全局发射保护、目标槽 TX 锁及相邻记录保持一致。核对差异预览和备份导出。 | 待验收 | 待验收 |

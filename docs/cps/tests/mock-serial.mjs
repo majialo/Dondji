@@ -3,10 +3,10 @@ import { Framer, packet, view } from '../protocol.mjs';
 import { editChannel } from '../channels.mjs';
 import { encodeContacts, REGIONS } from '../config.mjs';
 
-export function fixture() {
+export function fixture(marker = 'Dev0.4') {
   const bytes = new Uint8Array(0x200000).fill(255);
   const encoder = new TextEncoder();
-  bytes.set(encoder.encode('Dev0.4\0'), 0xa160);
+  bytes.set(encoder.encode(marker + '\0'), 0xa160);
   bytes.set([0x21, 0x23], 0xa158);
   bytes.set([0, 1, 11, 0, 0, 0, 0, 4, 0x2a, 3, 0, 4, 1, 12, 0, 8], 0xa000);
   bytes[0xa0c3] = 0;

@@ -3,7 +3,8 @@ import { ascii, CHUNK, equal, hex, view } from './protocol.mjs';
 import { ATTR_BASE, CHANNEL_COUNT, channelFields, clearChannel, decodeChannel, editChannel, NAME_BASE } from './channels.mjs';
 import { decodeSettings, restoreSettings, settingWriteMasks } from './settings.mjs';
 
-export const VERSION = 'F4HWN Dev0.4';
+// Both builds use the original archive schema. Bind the source version to its SPI marker.
+const markers = new Map([['F4HWN Dev0.4', 'Dev0.4'], ['F4HWN Dev0.5', 'Dev0.5']]);
 export const CONFIG_LAYOUT = 'fusion-dev0.4-7bc024e3';
 export const CONTACT_BASE = 0x11000;
 export const CALIBRATION_BASE = 0x10000;
@@ -15,14 +16,14 @@ const CONFIG_SIZE = CONTACT_BASE + 0x1000;
 const MAGIC = new TextEncoder().encode('MDCA');
 const editableFields = channelFields.filter(field => !field.readonly);
 export const emptyImage = () => new Uint8Array(CONFIG_SIZE).fill(255);
-export const activeLayout = version => version === VERSION;
+export const activeLayout = version => markers.has(version);
 
-export function matchesLayout(marker, flags) {
+export function matchesLayout(marker, flags, version) {
   // 0xA160 is written by SETTINGS_InitEEPROM. 0xA158 is SETTINGS_WriteBuildOptions.
-  return ascii(marker) === 'Dev0.4' && flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
+  return activeLayout(version) && ascii(marker) === markers.get(version) && flags.length === 2 && flags[0] === 0x21 && (flags[1] & 0x6f) === 0x23;
 }
 
-export async function readImage(radio, progress) {
+export async function readImage(radio, progress, version) {
   const image = emptyImage();
   let completed = 0;
   const total = REGIONS.reduce((sum, region) => sum + region[1], 0);
@@ -30,7 +31,7 @@ export async function readImage(radio, progress) {
     image.set(await radio.read(address, length, written => progress(completed + written, total)), address);
     completed += length;
   }
-  if (!matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a))) throw new Error('设备存储布局识别失败');
+  if (!matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), version)) throw new Error('设备存储布局识别失败');
   return image;
 }
 
@@ -41,13 +42,15 @@ export async function sha256(bytes) {
 }
 
 export async function exportImage(image) {
+  const version = 'F4HWN ' + ascii(image.subarray(0xa160, 0xa170));
+  if (!matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), version)) throw new Error('无法识别备份来源版本');
   const regions = REGIONS.map(([address, size]) => ({ address, data: b64(image.subarray(address, address + size)) }));
-  return JSON.stringify({ format: CONFIG_LAYOUT, version: VERSION, created: new Date().toISOString(), sha256: await sha256(image), regions }, null, 2);
+  return JSON.stringify({ format: CONFIG_LAYOUT, version, created: new Date().toISOString(), sha256: await sha256(image), regions }, null, 2);
 }
 
 export async function importImage(text) {
   const archive = JSON.parse(text);
-  if (archive?.format !== CONFIG_LAYOUT || archive.version !== VERSION || archive.regions?.length !== REGIONS.length) {
+  if (archive?.format !== CONFIG_LAYOUT || !activeLayout(archive.version) || archive.regions?.length !== REGIONS.length) {
     throw new Error('备份版本或配置布局不受支持');
   }
   const image = emptyImage();
@@ -58,7 +61,7 @@ export async function importImage(text) {
     if (data.length !== size) throw new Error('备份区域长度错误');
     image.set(data, address);
   });
-  if (await sha256(image) !== archive.sha256 || !matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a))) {
+  if (await sha256(image) !== archive.sha256 || !matchesLayout(image.subarray(0xa160, 0xa170), image.subarray(0xa158, 0xa15a), archive.version)) {
     throw new Error('备份完整性或设备布局校验失败');
   }
   return image;

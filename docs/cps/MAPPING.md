@@ -1,4 +1,6 @@
-# Fusion Dev0.4 配置与协议映射
+# Fusion Dev0.4 / Dev0.5 配置与协议映射
+
+Dev0.5 构建 `4f8c22df` 沿用以下布局和备份格式。设备发现版本须与 0xA160 的 Dev0.4 或 Dev0.5 标记对应。跨版本恢复只迁移可编辑字段，保留目标设备的版本槽及保护数据。
 
 基准是 `feature/fusion-integrity` 的远端尖端 `ee9d65b539cc408ee03a44ee7b42fa42ae833f68`。该提交交付的 BIN 对应固件源码 `7bc024e3`。实现以 [`App/settings.c`](../../App/settings.c)、[`App/radio.c`](../../App/radio.c)、[`App/misc.h`](../../App/misc.h)、[`App/app/uart.c`](../../App/app/uart.c) 及 [`CMakePresets.json`](../../CMakePresets.json) 的 Fusion 预设为基准。
 

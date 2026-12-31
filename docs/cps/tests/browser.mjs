@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const marker = process.env.FUSION_MARKER || 'Dev0.4';
+assert.ok(['Dev0.4','Dev0.5'].includes(marker));
 const runtime = process.env.FUSION_PLAYWRIGHT_PATH;
 const { chromium } = await import(runtime ? pathToFileURL(runtime) : 'playwright-core');
 const url = new URL('cps/', process.env.FUSION_TEST_URL || 'http://localhost:8765/');
@@ -24,9 +26,9 @@ try {
   await page.route(new URL('ui.mjs', url).href, async route => {
     const ui = await readFile(new URL('../ui.mjs', import.meta.url), 'utf8');
     await route.fulfill({contentType:'text/javascript', body: `
-      import { MockPort, mockSerial } from './tests/mock-serial.mjs';
+      import { MockPort, mockSerial, fixture } from './tests/mock-serial.mjs';
       import { decodeChannel } from './channels.mjs';
-      const simulatedPort = new MockPort();
+      const simulatedPort = new MockPort({version:'F4HWN ${marker}', bytes:fixture('${marker}')});
       Object.defineProperty(navigator, 'serial', { value: mockSerial(simulatedPort) });
       window.verifyChannel = id => decodeChannel(simulatedPort.memory, id);
       window.verifyLogo = () => Array.from(simulatedPort.memory.slice(0x1ff000, 0x1ff008));
@@ -38,6 +40,7 @@ try {
   const action = key => page.locator(`[data-action="${key}"]`).first();
   await action('connect').click();
   await page.waitForFunction(() => document.querySelector('header .status')?.textContent === '已连接');
+  await page.locator('header').getByText('F4HWN ' + marker).waitFor();
   await action('read').click();
   await page.getByText('2 / 1024 个信道', { exact: true }).waitFor();
   await action('page-channels').click();
@@ -79,6 +82,10 @@ try {
   await action('page-contacts').click();
   await page.getByText('TEST1', { exact: true }).waitFor();
   await action('page-tools').click();
+  for (const [label, path] of [['Dev0.5','Dondji-Fusion-Dev0.5.bin'],['Dev0.4','Dondji.fusion.bin']]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('下载 ' + label,{exact:true}).click()]);
+    assert.deepEqual(await readFile(await download.path()), await readFile(new URL('../../firmware/' + path, import.meta.url)));
+  }
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 128;

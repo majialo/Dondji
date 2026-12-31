@@ -8,15 +8,16 @@ export const FONT_ADDRESS = 0x024000;
 export const LOGO_ADDRESS = 0x1ff000;
 export const LOGO_LENGTH = 1032;
 export const FIRMWARE_SHA256 = '5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6';
+export const DEV05_SHA256 = 'da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca';
 const logoHeader = Uint8Array.of(0x44, 0x4f, 0x4e, 0x44, 0x4a, 0x49, 1, 0);
 const fontSize = 205367;
 const fontIndex = 162384;
 
 export async function knownFirmware(file, model) {
   if (!['UV-K1', 'UV-K5(8) V3', 'UV-K6 V3'].includes(model)) throw new Error('请先核对并选择兼容机型');
-  if (file?.size !== 113720) throw new Error('固件长度与 Fusion Dev0.4 交付文件不符');
+  if (file?.size !== 113720) throw new Error('固件长度与 Fusion Dev0.4 / Dev0.5 交付文件不符');
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (await sha256(bytes) !== FIRMWARE_SHA256) throw new Error('固件 SHA-256 与 Fusion Dev0.4 交付校验值不符');
+  if (![FIRMWARE_SHA256, DEV05_SHA256].includes(await sha256(bytes))) throw new Error('固件 SHA-256 与 Fusion Dev0.4 / Dev0.5 交付校验值不符');
   return bytes;
 }
 

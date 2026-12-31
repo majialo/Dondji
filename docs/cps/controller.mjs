@@ -2,7 +2,7 @@
 import { Radio, SerialLink, equal } from './protocol.mjs';
 import { ALL_LISTS, CHANNEL_COUNT, LIST_COUNT, channelFields, clearChannel, decodeChannel, editChannel } from './channels.mjs';
 import { decodeSettings, editSetting } from './settings.mjs';
-import { CALIBRATION_BASE, CALIBRATION_SIZE, VERSION, channelValues, configurationPlan, decodeContacts, deltaChunks, encodeContacts, exportImage, importImage,
+import { CALIBRATION_BASE, CALIBRATION_SIZE, activeLayout, channelValues, configurationPlan, decodeContacts, deltaChunks, encodeContacts, exportImage, importImage,
   matchesLayout, previewDiff, readImage, restoreImage, verifyAndWrite } from './config.mjs';
 import { channelRows, contactRows, spreadsheet, writeCsv } from './spreadsheet.mjs';
 import { FONT_ADDRESS, LOGO_ADDRESS, LOGO_LENGTH, imageToLogo, knownFirmware, loadFont, logoPreview, programFirmware } from './resources.mjs';
@@ -11,7 +11,7 @@ const BACKUP_KEY = 'fusion-cps-automatic-config-backup';
 const LISTS_KEY = 'fusion-cps-scan-list-labels';
 const modelName = '需核对机身标签';
 const limitations = [
-  { title: '兼容版本', detail: '仅对确认布局的 Fusion Dev0.4 开放配置写入。串口可识别固件版本，机型以 UV-K1、UV-K5(8) V3 或 UV-K6 V3 机身标签为准。设备端 UART 回复使用固定结束校验字，同一 Dev0.4 标识不能区分所有构建。' },
+  { title: '兼容版本', detail: '仅对确认布局的 Fusion Dev0.4 和 Dev0.5 开放配置写入。串口可识别固件版本，机型以 UV-K1、UV-K5(8) V3 或 UV-K6 V3 机身标签为准。设备端 UART 回复使用固定结束校验字，同一版本标识不能区分所有构建。' },
   { title: '卫星多普勒与 NOAA SAME', detail: '该固件的参数、接收状态及事件记录由设备端处理。当前 UART 命令没有相应设置或调试数据接口，请在设备上操作。' },
   { title: '设备保护', detail: '配置恢复仅应用已映射的用户设置和信道内容。普通写频保留射频校准、设备专属数据、发射保护和保留位。新建信道继承目标槽位的发射锁。校准可单独导出。' },
   { title: '真机验收', detail: 'K1 与 K5(8)/K6 V3 的串口读写、重启持久性、刷机及资源写入待真机验收。' },
@@ -160,7 +160,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
   async function refreshSession() {
     const device = requireDevice();
     const version = await device.identify();
-    if (version.version !== VERSION || version.locked || version.customKey || !version.standardReply || !await validLayout(device)) {
+    if (version.version !== state.device.version || version.locked || version.customKey || !version.standardReply || !await validLayout(device, version.version)) {
       state.supported = freshDeviceRead = false;
       preview = null;
       throw new Error('设备版本或锁定状态已变化，请重新连接');
@@ -168,10 +168,10 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     return device;
   }
 
-  async function validLayout(device) {
+  async function validLayout(device, version) {
     const flags = await device.readChunk(0xa158, 2);
     const marker = await device.readChunk(0xa160, 16);
-    return matchesLayout(marker, flags);
+    return matchesLayout(marker, flags, version);
   }
 
   async function retainBackup(bytes) {
@@ -207,11 +207,11 @@ export function createController({ serial = globalThis.navigator?.serial, storag
         const found = await radio.identify();
         const device = { version: found.version, model: modelName, reason: '' };
         state.device = device;
-        if (found.version !== VERSION || !found.standardReply) device.reason = '未知固件，仅显示设备信息。';
+        if (!activeLayout(found.version) || !found.standardReply) device.reason = '未知固件，仅显示设备信息。';
         else if (found.locked || found.customKey) device.reason = '设备报告已锁定或启用了自定义访问密钥。';
         else {
-          state.supported = await validLayout(radio);
-          device.reason = state.supported ? '已识别 Fusion Dev0.4 布局。请核对机身标签。' : '读到的构建标记与 Fusion Dev0.4 布局不符。';
+          state.supported = await validLayout(radio, found.version);
+          device.reason = state.supported ? '版本与配置布局一致。请核对机身标签。' : '构建标记或配置布局与串口版本不符。';
         }
         if (!portLink?.active) throw new Error('设备连接已断开');
         state.connected = true;
@@ -224,7 +224,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     disconnect: () => run('断开设备', async () => { await closeLink(); log('串口已断开'); }),
     read: () => run('读取设备配置', async progress => {
       const device = await refreshSession();
-      const read = await readImage(device, progress);
+      const read = await readImage(device, progress, state.device.version);
       freshDeviceRead = true;
       state.source = `设备 · ${state.device.version}`;
       setImage(read, read);
@@ -321,7 +321,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
       preview = null;
       if (!pending || pending.original !== original || pending.image !== image || !freshDeviceRead) throw new Error('请先检查写入预览');
       const device = await refreshSession();
-      const live = await readImage(device, (done, total) => progress(done, total, '读取写入前备份'));
+      const live = await readImage(device, (done, total) => progress(done, total, '读取写入前备份'), state.device.version);
       if (!equal(live, original)) {
         freshDeviceRead = false;
         throw new Error('设备内容在读取后发生变化，请重新读取配置再编辑');
@@ -329,7 +329,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
       await retainBackup(live);
       try {
         await verifyAndWrite(device, pending.changes, (done, total) => progress(done, total, '写入并校验配置'));
-        const reviewed = await readImage(device, (done, total) => progress(done, total, '逐项复核配置'));
+        const reviewed = await readImage(device, (done, total) => progress(done, total, '逐项复核配置'), state.device.version);
         if (!equal(reviewed, pending.image)) throw new Error('完整读回与目标不一致，请使用写入前备份核对设备');
         setImage(reviewed, reviewed);
         state.source = `设备 · ${state.device.version}`;
@@ -341,7 +341,7 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     }),
     flashFirmware: (file, model) => run('刷写 Fusion 固件', async progress => {
       if (portLink) throw new Error('请先断开普通串口连接，再进入 Bootloader 模式');
-      if (file?.size !== 113720) throw new Error('请使用本页面提供的已验证 Fusion Dev0.4 固件');
+      if (file?.size !== 113720) throw new Error('请使用本页面提供的已验证 Fusion Dev0.4 或 Dev0.5 固件');
       try {
         const link = await openLink();
         const bytes = await knownFirmware(file, model);

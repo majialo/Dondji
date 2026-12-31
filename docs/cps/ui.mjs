@@ -77,7 +77,7 @@ function devicePage(s) {
     <div><b>核对并写入</b><p>预览变更，确认设备和配置无误。写入完成前请保持供电与连接。</p></div>
     </div>
     <p>请在 HTTPS 或 localhost 下使用支持 Web Serial 的桌面版 Chrome 或 Edge。串口被占用时，关闭其他写频软件后重试。</p>
-    <p><a href="../fusion/Fusion-Dev0.4.pdf" target="_blank" rel="noopener">打开 Fusion 使用手册 ↗</a></p></details>
+    <p><a href="../fusion/Fusion-Dev0.4.pdf" target="_blank" rel="noopener">打开 Dev0.4 使用手册 ↗</a></p></details>
     ${s.limitations.length ? panel('功能与限制','',s.limitations.map(item => `<div><b>${esc(item.title)}</b><p>${esc(item.detail)}</p></div>`).join('')) : ''}
     </div>`
 }
@@ -225,8 +225,9 @@ function scansPage(s) {
 function toolsPage(s) {
   const {firmware,font,bootImage} = s.capabilities
   const upgrade = panel('固件升级','tools',`
-    <p>请核对机身标签并备份配置。进入 Bootloader 模式后重新选择串口，升级期间禁止断电。</p>
-    <div class="actions"><a href="../firmware/Dondji.fusion.bin" download>下载 Fusion 固件</a>
+    <p>请核对机身标签并备份配置。进入 Bootloader 模式后重新选择串口，升级期间禁止断电。升级后请先重启并重新读取配置，核对锁键、菜单锁及反色设置。</p>
+    <div class="actions"><a href="../firmware/Dondji-Fusion-Dev0.5.bin" download>下载 Dev0.5</a>
+    <a href="../firmware/Dondji.fusion.bin" download>下载 Dev0.4</a>
     ${firmware ? s.connected ? btn('disconnect','断开连接') : btn('flash','选择固件…',!!s.canSerial) : '<small>当前不可升级</small>'}</div>`)
   const fonts = panel('中文字库','backup',`
     <p>请确认设备与字库兼容，写入时保持连接。</p>
