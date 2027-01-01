@@ -5,7 +5,8 @@ import { decodeSettings, editSetting } from './settings.mjs';
 import { CALIBRATION_BASE, CALIBRATION_SIZE, CONTACT_BASE, channelValues, configurationPlan, decodeContacts, deltaChunks, encodeContacts, exportImage, importImage,
   matchesLayout, previewDiff, readImage, restoreImage, verifyAndWrite } from './config.mjs';
 import { channelRows, contactRows, spreadsheet, writeCsv } from './spreadsheet.mjs';
-import { FONT_ADDRESS, LOGO_ADDRESS, LOGO_LENGTH, imageToLogo, knownFirmware, loadFont, logoPreview, programFirmware } from './resources.mjs';
+import { FONT_ADDRESS, LOGO_ADDRESS, LOGO_LENGTH, imageToLogo, knownFirmware, loadFont, logoPreview } from './resources.mjs';
+import { programFirmware } from './bootloader.mjs';
 
 const BACKUP_KEY = 'fusion-cps-automatic-config-backup';
 const LISTS_KEY = 'fusion-cps-scan-list-labels';
@@ -382,12 +383,11 @@ export function createController({ serial = globalThis.navigator?.serial, storag
     }),
     flashFirmware: (file, model, release) => run('刷写 Fusion 固件', async progress => {
       if (portLink) throw new Error('请先断开普通串口连接，再进入 Bootloader 模式');
-      try {
-        const link = await openLink();
-        const bytes = await knownFirmware(file, model, release);
-        await programFirmware(link, bytes, progress, version => log(`已检测 Bootloader ${version}；用户确认机型 ${model}`));
-        log('Bootloader 已确认全部页面。请重启设备并重新连接核对固件版本。', 'success');
-      } finally { await closeLink(); }
+      log('刷机 · 选择串口 · ' + model + ' · ' + file.name);
+      const port = await serial.requestPort();
+      await pendingReconnect;
+      const bytes = await knownFirmware(file, model, release);
+      await programFirmware(port,bytes,progress,log);
     }),
     writeFont: file => run('校验并写入中文字库', async progress => writeResource(FONT_ADDRESS, await loadFont(file), progress)),
     previewBootImage: file => run('转换开机画面', async () => {

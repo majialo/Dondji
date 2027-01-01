@@ -424,7 +424,7 @@ function render(s) {
   $('footer').innerHTML = `<div class="row">${btn('logs',`操作日志 (${s.logs.length}) ${logsOpen ? '⌄' : '⌃'}`,true,'flat','log')}
     <span class="truncate muted">${esc(last?.message)}</span>
     <strong role="status" class="spacer ${s.diff.length ? 'warn' : 'muted'}">${s.diff.length ? s.diff.length + ' 项变更' : s.cloning ? '待克隆' : s.channels ? '无变更' : '未载入配置'}</strong></div>
-    ${logsOpen ? `<div id="logs">${s.logs.map(l => `<div class="${esc(l.level)}"><time>${esc(l.time)}</time><span>${esc(l.message)}</span></div>`).join('') || '暂无操作记录'}</div>` : ''}`
+    ${logsOpen ? `<div id="logs">${btn('copy-log','复制日志',!busy,'flat')}${s.logs.map(l => `<div class="${esc(l.level)}"><time>${esc(l.time)}</time><span>${esc(l.message)}</span></div>`).join('') || '暂无操作记录'}</div>` : ''}`
   if (logsOpen) $('#logs').scrollTop = $('#logs').scrollHeight
 }
 
@@ -648,6 +648,10 @@ async function handle(action) {
       document.documentElement.dataset.theme = theme
       try { localStorage.setItem('fusion-cps-theme',theme) } catch {}
       break
+    case 'copy-log':
+      await navigator.clipboard.writeText(s.logs.map(l=>l.time+' '+l.message).join('\n'))
+      $('[data-action=copy-log]').textContent = '已复制'
+      return
     case 'logs': logsOpen = !logsOpen; break
     case 'cancel': dialog.close(); break
     case 'connect': return cps.connect()

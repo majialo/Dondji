@@ -51,6 +51,9 @@ export class MockPort {
   deliver(id, data) {
     if (this.dropNext) { this.dropNext = false; return; }
     const reply = packet(id, data, true);
+    // The boot port does not promise the radio application's FFFF sentinel.
+    if (this.trailer !== undefined) view(reply).setUint16(reply.length-4,
+      view(reply).getUint16(reply.length-4,true) ^ 0xffff ^ this.trailer,true);
     if (this.corruptNextReply) { reply[reply.length - 4] ^= 0x10; this.corruptNextReply = false; }
     this.rx.enqueue(reply.slice(0, 1));
     this.rx.enqueue(reply.slice(1, 7));
@@ -98,6 +101,9 @@ export function assertConfigRanges(address, length) {
 }
 
 export class Loader extends MockPort {
+  pages = [];
+  handshakes = 0;
+  trailer = 0x1234;
   async open(options) {
     await super.open(options);
     this.pages = [];
@@ -108,14 +114,18 @@ export class Loader extends MockPort {
   }
   accept({id,data}) {
     if (id === 0x0530) {
+      if (String.fromCharCode(...data)!=='1.01') throw Error('wrong boot version');
       if (++this.handshakes === 3) clearInterval(this.timer);
       return;
     }
     if (id!==0x0519) throw Error("unexpected page");
     if (this.handshakes!==3) throw Error("missing handshake");
     if (view(data).getUint16(4,true)!==this.pages.length) throw Error("page order");
+    if (data.length!==268 || data.slice(8,12).some(Boolean)) throw Error('bad page layout');
+    this.pageCount = view(data).getUint16(6,true);
+    if (this.pageCount<=this.pages.length) throw Error('page outside image');
     this.pages.push(data.slice(12));
-    this.deliver(0x051a,data.slice(0,8).fill(0,6));
+    this.deliver(0x051a,data.slice(0,8).fill(0,6).fill(0,0,4));
   }
   async close() {
     clearInterval(this.timer);

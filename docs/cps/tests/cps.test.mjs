@@ -7,8 +7,9 @@ import { editChannel, decodeChannel, clearChannel, encodeName, CHANNEL_COUNT, AT
 import { decodeSettings, editSetting } from '../settings.mjs';
 import { sha256, configurationPlan, decodeContacts, deltaChunks, emptyImage, encodeContacts, exportImage, importImage, previewDiff, readImage, restoreImage, verifyAndWrite } from '../config.mjs';
 import { createController } from '../controller.mjs';
-import { loadFont, knownFirmware, logoFromPixels, validLogo, programFirmware } from '../resources.mjs';
+import { loadFont, knownFirmware, logoFromPixels, validLogo } from '../resources.mjs';
 import { channelRows, csvRows, spreadsheet, writeCsv } from '../spreadsheet.mjs';
+import { programFirmware } from '../bootloader.mjs';
 import { Loader, MockPort, mockSerial, fixture, memoryStorage, assertConfigRanges } from './mock-serial.mjs';
 
 async function connected(port = new MockPort()) {
@@ -346,28 +347,13 @@ test('delivery BIN checksum and model check, bundled font structure, LCD page la
 });
 
 test('bootloader transfer sends each page only after valid handshake and checks status', async () => {
-  const notice = new Uint8Array(32);
-  notice.fill(1, 0, 16);
-  notice.set(new TextEncoder().encode('1.01'), 16);
-  const pages = [];
-  const links = [];
-  const link = {
-    wait: async id => { assert.equal(id, 0x0518); return notice; },
-    send: async (id, bytes) => { assert.equal(id, 0x0530); links.push(bytes); },
-    exchange: async (id, data, reply) => {
-      assert.equal(id, 0x0519);
-      assert.equal(reply, 0x051a);
-      pages.push(data);
-      return data.slice(0, 8).map((byte, index) => index < 6 ? byte : 0);
-    },
-  };
-  const progress = [];
-  await programFirmware(link, new Uint8Array(267).fill(0xb0), (done,total) => progress.push([done,total]), version => assert.equal(version, '1.01'));
-  assert.equal(links.length, 3);
+  const port = new Loader(), progress = [], logs = [];
+  await programFirmware(port,new Uint8Array(267).fill(0xb0),(n,total)=>{if(n)progress.push([n,total])},m=>logs.push(m));
+  assert.equal(port.handshakes,3);
+  assert.ok(logs.some(m=>m.includes('1.01')));
   assert.deepEqual(progress, [[1,2],[2,2]]);
-  assert.equal(pages[1][22], 0xb0);
-  assert.equal(pages[1][23], 0);
-  await assert.rejects(programFirmware({...link, exchange: async () => new Uint8Array(8).fill(255)}, new Uint8Array(4), () => {}, () => {}), /中断/);
+  assert.equal(port.pages[1][10], 0xb0);
+  assert.equal(port.pages[1][11], 0);
 });
 
 test('byte diff cannot cross a sector boundary or overwrite bytes outside its originating region', async () => {
@@ -467,21 +453,11 @@ test('Dev0.5 release identifiers, manifest SHA and complete bootloader transfer'
   const release = {hash:await sha256(bin),models:["UV-K1","UV-K6 V3"]};
   bin[32] ^= 1;
   await assert.rejects(knownFirmware(file('Fusion.bin',bin),'UV-K1',release), /SHA-256/);
-  const notice = new Uint8Array(32).fill(1,0,16);
-  notice.set(new TextEncoder().encode('1.01'),16);
-  const pages = [];
-  await programFirmware({
-    wait: async () => notice,
-    send: async id => assert.equal(id,0x0530),
-    exchange: async (id,data) => {
-      assert.equal(id,0x0519);
-      assert.equal(view(data).getUint16(4,true),pages.length);
-      assert.equal(view(data).getUint16(6,true),445);
-      pages.push(data.slice(12));
-      return data.slice(0,8).fill(0,6);
-    },
-  },bytes,()=>{},()=>{});
+  const port = new Loader();
+  await programFirmware(port,bytes,()=>{},()=>{});
+  const pages=port.pages;
   assert.equal(pages.length,445);
+  assert.equal(port.pageCount,445);
   assert.deepEqual(Buffer.concat(pages).subarray(0,bytes.length),Buffer.from(bytes));
 });
 

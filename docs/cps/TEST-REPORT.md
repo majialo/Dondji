@@ -1,6 +1,6 @@
 # Fusion CPS 软件测试与真机验收
 
-本轮基线 `b26f7fe0`。桌面端使用 Node.js 24、Chromium 和 Playwright Core。所有设备操作均在模拟串口及模拟 Bootloader 上运行。没有操作真机。
+刷机修复基线 `7ddf5379`。桌面端使用 Node.js 24、Chromium 和 Playwright Core。所有设备操作均在模拟串口及模拟 Bootloader 上运行。没有操作真机。
 
 | 版本 | 固件构建 | SHA-256 |
 | --- | --- | --- |
@@ -8,13 +8,24 @@
 | Dev0.5 | `4f8c22df` | `da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca` |
 | Dev0.5.1 | `ae3b0344` | `3db8dd786f13afaf462c96b5c0b8c9dbc2d5d2b80a38a814e3e0a4a00f41dbce` |
 
-发布清单快照取自 dev 分支 `ad0b7fa3`。从本机提供的正式网页根入口进入，Chromium 通过实际 GitHub 请求读取清单并下载三个 BIN，摘要与仓库文件一致。测试环境中的代理证书未被 Chromium 默认信任，在线冒烟测试单独指定了代理公钥指纹。应用不覆盖浏览器证书策略。
+上一轮发布清单快照取自 dev 分支 `ad0b7fa3`。从本机提供的正式网页根入口进入，Chromium 通过实际 GitHub 请求读取清单并下载三个 BIN，摘要与仓库文件一致。测试环境中的代理证书未被 Chromium 默认信任，在线冒烟测试单独指定了代理公钥指纹。应用不覆盖浏览器证书策略。
+
+## Bootloader 专项回归
+
+[差异和适配说明](MAPPING.md#bootloader-专用路径)。13 项新增协议测试含原版编码器产生的固定样本、正常 CRC、FFFF、0000、1234、55AA、逐字节切分点、粘包、噪声、帧尾错误、截断、错页、错误状态、超时、重发、断开和容量限制。非标准值是合成样本，不是 UV-K6 V3 的抓包。原版的接收规则和旧 CPS 的误拒路径均可复现。
+
+| 路径 | 测试输入 | SHA-256 |
+| --- | --- | --- |
+| 发布列表 | dev 30393dec，Dev0.5.2，117600 B | `764fac1d4a8da6a8ddfe76d8122975c0c5d739f5a662b95b97182eaf717a39e8` |
+| 本地选择 UV-K6 V3 | feature/fusion-cw-sidetone 77b9645b，Dev0.5.3，117556 B | `3c3a8b6c0919497e32d8f33cdd219fd06324f102563ace972118267f1ca91e21` |
+
+两份文件均分为 460 页。浏览器从站点根入口运行，检查模拟接收端拼接的有效数据摘要及日志复制。文件取自仓库，没有读取用户电脑上的文件。硬件验收仍待完成。
 
 ## 软件回归
 
 | 入口 | 范围 |
 | --- | --- |
-| tests/*.test.mjs | 36 项，覆盖帧及断开、跨版本恢复、离线备份直写、目标专属数据、读回、写入中断与重试、固件结构、清单异常、网络和摘要失败 |
+| tests/*.test.mjs | 49 项，覆盖帧及断开、跨版本恢复、离线备份直写、目标专属数据、读回、写入中断与重试、固件结构、清单异常、网络和摘要失败 |
 | [tests/navigation.mjs](tests/navigation.mjs) | [工作区独立验证](NAVIGATION.md)，1366×800 与 1920×1080 各七组。检查状态保留、成员管理、设置跳转、入口唯一性、满表排序及冻结区域 |
 | tests/browser.mjs | Dev0.4、Dev0.5、Dev0.5.1 各自运行。连接、读配置、详情校验、取消预览后写入、XLSX、扫描、联系人、画面、设置、深浅色与布局 |
 | tests/workflows.mjs | 1600×900 站点入口，行内键盘移动、空槽、下拉和勾选、频差、Excel 矩形粘贴与失败回滚。两次直接写入后跨两个模拟目标克隆并检查保护数据 |
@@ -39,12 +50,12 @@ FUSION_MARKER=Dev0.5 node docs/cps/tests/browser.mjs
 FUSION_MARKER=Dev0.5.1 node docs/cps/tests/browser.mjs
 node --test docs/cps/tests/workflows.mjs
 # 可选，使用包含 README.md 和原始 BIN 的发布目录
-FUSION_RELEASE_DIR=/path/to/firmware node --test docs/cps/tests/workflows.mjs
+FUSION_LOCAL_BIN=/path/to/Fusion-Dev0.5.3.bin FUSION_RELEASE_DIR=/path/to/firmware node --test docs/cps/tests/workflows.mjs
 # 可选，直接联网请求 dev 发布清单和最新 BIN，设备仍为模拟串口
 FUSION_LIVE=1 node --test docs/cps/tests/workflows.mjs
 ```
 
-默认 Chromium 路径为 `/usr/bin/chromium`，可通过 `FUSION_CHROMIUM` 指定。测试通过浏览器拦截注入模拟串口，不要求登录、物理设备或公开站点。模拟回复遵循固件的 `FFFF` 结束校验。此测试无法保证在固件实际回传损坏数据且恰好通过字段、地址和改动块读回检查时识别出所有传输错误。
+默认 Chromium 路径为 `/usr/bin/chromium`，可通过 `FUSION_CHROMIUM` 指定。测试通过浏览器拦截注入模拟串口，不要求登录、物理设备或公开站点。普通模拟回复使用 `FFFF`，模拟引导程序使用 `1234` 且不回显时间戳。此测试无法保证在固件实际回传损坏数据且恰好通过字段、地址和改动块读回检查时识别出所有传输错误。
 
 ## 待真机验收
 

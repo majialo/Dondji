@@ -1,7 +1,5 @@
-/* SPDX-License-Identifier: Apache-2.0
- * Bootloader command sequence based on docs/js/flash.js (2026 BD1AHN).
- */
-import { ascii, equal, hex, view } from './protocol.mjs';
+/* SPDX-License-Identifier: Apache-2.0 */
+import { equal, view } from './protocol.mjs';
 export { knownFirmware } from './releases.mjs';
 
 export const FONT_ADDRESS = 0x024000;
@@ -10,45 +8,6 @@ export const LOGO_LENGTH = 1032;
 const logoHeader = Uint8Array.of(0x44, 0x4f, 0x4e, 0x44, 0x4a, 0x49, 1, 0);
 const fontSize = 205367;
 const fontIndex = 162384;
-
-export async function programFirmware(link, image, progress, onInfo) {
-  let id, version;
-  for (let count = 0; count < 5; count++) {
-    const data = await link.wait(0x0518, 2400);
-    const reported = ascii(data.subarray(16, 32));
-    if (data.length < 32 || !/^\d\.\d{1,2}$/.test(reported) || data.subarray(0, 16).every(byte => byte === 0) ||
-        (id && (!equal(id, data.subarray(0, 16)) || version !== reported))) throw new Error('Bootloader 识别失败');
-    id = data.slice(0, 16);
-    version = reported;
-  }
-  onInfo(version);
-  const hand = new Uint8Array(4);
-  hand.set(new TextEncoder().encode(version));
-  for (let i = 0; i < 3; i++) {
-    const data = await link.wait(0x0518, 2400);
-    if (!equal(id, data.subarray(0, 16)) || ascii(data.subarray(16, 32)) !== version) throw new Error('Bootloader 通知来源变化');
-    await link.send(0x0530, hand);
-  }
-  const pages = Math.ceil(image.length / 256);
-  const timestamp = Date.now() >>> 0;
-  for (let page = 0; page < pages; page++) {
-    const data = new Uint8Array(268);
-    const dv = view(data);
-    dv.setUint32(0, timestamp, true);
-    dv.setUint16(4, page, true);
-    dv.setUint16(6, pages, true);
-    data.set(image.subarray(page * 256, (page + 1) * 256), 12);
-    try {
-      const result = await link.exchange(0x0519, data, 0x051a, 3500);
-      if (result.length !== 8 || view(result).getUint32(0, true) !== timestamp || view(result).getUint16(4, true) !== page || view(result).getUint16(6, true) !== 0) {
-        throw new Error(`Bootloader 未确认页 ${hex(page)}`);
-      }
-    } catch (cause) {
-      throw new Error(`固件传输在第 ${page + 1}/${pages} 页中断。请保持设备在 Bootloader 模式，重新核对后完整刷写。`, { cause });
-    }
-    progress(page + 1, pages);
-  }
-}
 
 export async function loadFont(file) {
   if (file?.size !== fontSize) throw new Error('字库大小不匹配，需为 Fusion 字库 v2');
