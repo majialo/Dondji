@@ -1,12 +1,12 @@
 # Fusion 软件 AFSK 接收
 
-主界面 F+5 或长按 5。参阅[操作手册](../../../docs/fusion/manual.md)及[开发报告](../../../docs/fusion/audit.md)。旧硬件方案在 K1、K6 V3 未通过，以下只作历史记录。不得作为唯一安全预警来源。
+主界面 F+5 或长按 5。参阅[操作手册](../../../docs/fusion/manual.md)及[开发报告](../../../docs/fusion/history/audit.md)。旧硬件方案在 K1、K6 V3 未通过，以下只作历史记录。不得作为唯一安全预警来源。
 
 用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的 RWT（每周例行测试）。Dev0.5 继承此接收实现并通过现有软件回归，见[验收记录](../../../docs/fusion/Dev0.5/README.md)。
 
 ## 历史 FSK 版本（已停用，以下按键和固件摘要不再适用）
 
-# Fusion NOAA SAME 接收实验版
+### Fusion NOAA SAME 接收实验版
 
 **只能用于接收验收。尚无 BK4829 真机解调结果，不能作为可靠的气象安全预警设备。** 本次没有刷机或发射任何信号。以 dev 合并 PR #3 后的 9b768fdc 为基准，包含 c7bcf648。本分支固件来自 fd70ef32。
 

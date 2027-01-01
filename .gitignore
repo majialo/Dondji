@@ -13,3 +13,7 @@ k5_eeprom.raw
 .DS_Store
 node_modules
 package-lock.json
+
+# Python tooling
+__pycache__/
+*.pyc

@@ -4,16 +4,16 @@
 
 本册对应构建 3c2945bc。先看按键速查，再按使用场景查找操作，最后按屏幕菜单顺序查参数。CW 图来自本版 ARM 绘制程序，其余沿用 Dev0.4 的屏幕示例，使用模拟状态和示例数据，图中的日期、电量、信道及警报均为示例。
 
-**验收范围**　Dev0.4 常规功能已经用户验收。Dev0.5.2 的 CW 已做软件测试，扬声器、按键和射频隔离仍需实机检查。
+**验收范围**　Dev0.4 常规功能已经用户验收。Dev0.5.2 真机反馈确认 CW 输入与识别正常，但侧音无声、空闲有底噪。[PR #8](https://github.com/majialo/Dondji/pull/8) 是待验收的修复候选。以下播放操作描述设计行为。
 
 ## 硬件与安装
 
 核对机器背标、主板版本和处理器。适用于项目支持的 PY32F071 版 K1 及 K5(8) / K6 V3。仅凭外壳或商品名不能判断，旧版或芯片不明确时不要写入。开机进入 MENU → 关于，核对 Fusion、Peter Edition 和 Dev0.5.2，方向键查看资源及字库状态，EXIT 返回。相同版本号有多个构建，另核对随包文件摘要。
 
-![关于](lcd/browse-55-VOL.png)
+![关于](gallery/history/early-about.png)
 ![系统信息](lcd/edit-55-VOL.png)
 
-1. **先备份**　用支持 Web Serial 的桌面浏览器打开[项目刷机工具](https://ethanyan6.github.io/Dondji/)，数据线连接正常启动的设备。授权对应串口，分别导出校准、配置和信道，按机器编号存放并核对文件。旧固件不支持导出时先用匹配的原工具完成备份。
+1. **先备份**　用支持 Web Serial 的桌面浏览器打开[项目刷机工具](https://majialo.github.io/Dondji/)，数据线连接正常启动的设备。授权对应串口，分别导出校准、配置和信道，按机器编号存放并核对文件。旧固件不支持导出时先用匹配的原工具完成备份。
 2. **写入**　保证电量充足，关闭占用串口的软件。关机后按住 PTT 开机进入 BOOT，确认进入引导状态再松键。选择刷固件和本地 BIN，核对型号和文件，等待写入完成再断线重启。未进入引导时关机重试，避免在正常工作时按住 PTT。
 3. **中文**　正常启动，不按 PTT。重新连接，选刷字库，使用本项目 docs/font/cn_font.bin。写完重启，关于第二页检查 CN Font OK。字库独立存放，若已正常不必重复写入。
 4. **恢复**　只有确需恢复且确认备份匹配时，正常启动后在相应恢复页选本机文件，先校准再配置及信道，逐项完成并读回检查。不要跨机器套用校准。若启动失败，用 BOOT 重新写入原先可用的固件。复位不能替代校准备份。
@@ -90,8 +90,8 @@
 
 ## 读懂单守与双守
 
-![单守](lcd/main-power2.png)
-![双守](lcd/dual-power2.png)
+![单守](gallery/vfo/single.png)
+![双守](gallery/vfo/dual.png)
 
 在设置中的接收模式选择仅主信道或双守，MENU 保存，EXIT 返回。VFO 表示直接调频，MR 是存储记录。单守主数字单位 MHz，输入 145525 对应 145.525 MHz，当前在 1 GHz 以上时用七位。短按 EXIT 退格。信道号从 0001 起，显示名称时右上保留编号，接收中改为信号强度。
 
@@ -105,18 +105,18 @@
 
 ## 主屏提示与冲突处理
 
-![双守副路受限](lcd/event-blocked.png)
-![单守受限](lcd/singleprotect3.png)
+![双守副路受限](gallery/vfo/range-warning.png)
+![单守受限](gallery/vfo/single-warning.png)
 
 **先看工作路和原因**　双守设置范围后，空闲副路显示两端频率。副路收发或出现保护提示时，原位置改显工作路或保护原因与频率。状态解除后恢复范围。F+3 切到存储信道会清除范围。单守的 RX 或 TX 计时旁保留工作频率，保护原因显示在底行。
 
-![实时解码开关](lcd/browse-53-D_LIVE_DEC.png)
-![实时号码和最近接收路](lcd/subRxLive.png)
+![实时解码开关](gallery/settings/1-15-d-live-dec.png)
+![实时号码和最近接收路](gallery/radio/dtmf.png)
 
 **收听时**　LAST A 或 LAST B 指最近进入接收状态的一路。出现 DTMF 号码时，双守用 dBm 和 S 级代替条形表，保留锁和电池。收发时出现 HOLD # 表示长按 # 解锁。保护提示优先于临时弹窗。
 
-![列表归属](lcd/list02.png)
-![接收时的解锁提示](lcd/rxLock.png)
+![列表归属](gallery/scan/scan-list.png)
+![接收时的解锁提示](gallery/vfo/lock-rx.png)
 
 **操作后**　MR 加数字和空位表示正在输入。长按 7 后，LIST 01～24 为所属列表，LIST ALL 为全部，LIST OFF 为关闭，EX OFF 表示已取消排除。USE SIMPLE 提醒先将频谱改为简单模式，DUAL VFO 提醒先改成双守。REV ON 或 REV OFF 表示反转开关，NO CALL 表示呼叫信道无效。短提示约两秒后消失，无需按键。双守长名称在左栏超宽时滚动。
 
@@ -124,8 +124,8 @@
 
 ![范围扫描](lcd/dual-range.png)
 
-![已命名的存储信道](lcd/main-named.png)
-![存储前的确认提示](lcd/confirm-14-MEM_CH.png)
+![已命名的存储信道](gallery/scan/memory.png)
+![存储前的确认提示](gallery/scan/save-confirm.png)
 
 **保存一个接收频率**　按 F+3 切到 VFO，调到目标频率并核对调制、带宽与亚音。进入 MENU → 信道 → 存信道，选 0001～1024 中的空位。看到确认提示时核对编号，再按 MENU 完成。已有名称或频率时先确认能否覆盖。按 EXIT 逐级返回。删除时选“删信道”，确认前可退出。
 
@@ -139,8 +139,8 @@
 
 ## 频率检测与一键对频
 
-![检测到频率及模拟亚音](lcd/scanner-2-0.png)
-![检测到数字亚音](lcd/scanner-dcs.png)
+![检测到频率及模拟亚音](gallery/scan/ctcss.png)
+![检测到数字亚音](gallery/scan/dcs.png)
 
 **未知频率**　主界面按 F+4，等待已有的稳定信号。按 3 切换 VHF（甚高频）与 UHF（特高频）前端并重新搜索。星号按当前模式重搜。星号占位或 SCAN FAIL 表示还没有可用结果。
 
@@ -150,8 +150,8 @@
 
 ## 信令与 FM 广播
 
-![收到 MDC 标识时的弹窗](lcd/main-mdc.png)
-![广播预置保存提示](lcd/fm-save.png)
+![收到 MDC 标识时的弹窗](gallery/radio/mdc.png)
+![广播预置保存提示](gallery/radio/fm-save.png)
 
 **MDC1200 来显**　在菜单打开“接收 MDC ID”，返回普通接收。静噪打开或监听时，软件从音频识别信令。接收中或显示实时码时看 ID 短提示，空闲时看弹窗。匹配通讯录时显示呼号，否则显示四位十六进制 ID，约 6 秒后自行消失。设置本机 MDC ID 与打开接收是两项独立操作。广播、NOAA 和多普勒模式不同时解码 MDC。
 
@@ -165,8 +165,8 @@
 
 ## 频谱观察
 
-![简单频谱](lcd/spectrum-0-0.png)
-![专业频谱和瀑布](lcd/spectrum-1-0.png)
+![简单频谱](gallery/scan/spectrum-0.png)
+![专业频谱和瀑布](gallery/scan/spectrum-1.png)
 
 在主菜单的“频谱显示”选择简单或专业，返回主界面后长按 3。横轴为频率，峰值表示相对较强的信号，瀑布保留近期变化。dBm 表示相对 1 毫瓦的功率读数，RSSI 为接收信号强度指示。
 
@@ -183,9 +183,9 @@
 
 ## NOAA 天气频道与 SAME 数字警报
 
-![气象频道监听](lcd/listen.png)
-![已重复确认的示例报头](lcd/alert.png)
-![多地区消息的第二个地区](lcd/details.png)
+![气象频道监听](gallery/same/noaa-listen.png)
+![已重复确认的示例报头](gallery/same/noaa-alert.png)
+![多地区消息的第二个地区](gallery/same/noaa-area.png)
 
 **实验接收功能。** UV-K1 和 K6 V3 上此前的硬件解调均未通过真机验收。软件音频解调已在 Dev0.4 收到并解析真实每周例测 RWT。请同时使用当地官方预警渠道，不能把本机当作唯一安全预警来源。图中的警报为软件样例。
 
@@ -198,9 +198,9 @@
 
 ## 卫星多普勒补偿
 
-![手动多普勒页面](lcd/track.png)
-![过境参数设置](lcd/setup.png)
-![升起前倒计时](lcd/pass.png)
+![手动多普勒页面](gallery/doppler/doppler-track.png)
+![过境参数设置](gallery/doppler/doppler-setup.png)
+![升起前倒计时](gallery/doppler/doppler-pass.png)
 
 在普通 VFO 先设置下行频率和解调方式，结束扫描并长按 0。该模式只调整接收频率。F0 是标称频率，RX 是已调谐频率，V 是径向速度，正号接近、负号远离。带符号的 Hz 数值是预测频移，E 是当前调谐相对预测值的误差。短条反映匹配程度，不能当作卫星信号强度。“模拟”表示已越出可接收范围，停止跟调并静音。
 
@@ -231,18 +231,18 @@
 
 ## 设置入口与功率速查
 
-![信道](lcd/icon0.png)
-![设置](lcd/icon1.png)
-![显示](lcd/icon2.png)
+![信道](gallery/settings/launcher-0.png)
+![设置](gallery/settings/launcher-1.png)
+![显示](gallery/settings/launcher-2.png)
 
-![其它](lcd/icon3.png)
-![关于](lcd/icon4.png)
+![其它](gallery/settings/launcher-3.png)
+![关于](gallery/settings/launcher-4.png)
 
 在主屏按 MENU 进入，方向键移动到对应图标，再按 MENU。进入信道第二项可查看功率和标称瓦数。按方向键选档，MENU 确认或 EXIT 取消。主屏 F+6 直接循环。毫瓦 mW 为千分之一瓦 W。
 
 ![低功率](lcd/level0-01-TXP.png)
 ![中间档](lcd/level2-01-TXP.png)
-![高功率](lcd/level5-01-TXP.png)
+![高功率](gallery/settings/power-edit.png)
 
 ## 菜单索引 · 信道
 
