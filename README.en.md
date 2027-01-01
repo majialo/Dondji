@@ -24,7 +24,7 @@ Fusion is a Chinese-language handheld radio firmware based on BD1AHN’s Dondji.
 
 As a satellite approaches and recedes, its downlink shifts in frequency. Tune the nominal downlink, hold **0**, then press **4** to enter time to rise, pass duration, maximum elevation and orbital altitude. After the countdown, the radio models the shift and retunes the receiver throughout the pass. Use **↑ / ↓** for fine tuning and **✱** to change the step.
 
-The radio calculates corrections onboard without a connected computer. **Tracking is receive-only. Transmission is disabled.** Fusion ports [MarcBoettinger’s MIT-licensed calculations and input logic](https://github.com/MarcBoettinger/uv-k1-k5v3_Doppler/tree/5ba4125) to Dondji’s tuning, display and receiver restoration paths. [Controls and model](App/app/doppler/README.md)
+The radio calculates corrections onboard without a connected computer. **Tracking is receive-only. Transmission is disabled.** Fusion ports [MarcBoettinger’s MIT-licensed calculations and input logic](https://github.com/MarcBoettinger/uv-k1-k5v3_Doppler/tree/5ba41259fe4868784fe08783a2392929d825e402) to Dondji’s tuning, display and receiver restoration paths. [Controls and model](App/app/doppler/README.md)
 
 #### A New Year greeting from about 400 km above Earth
 
@@ -68,7 +68,7 @@ From the main screen, tap and release F before the second key. For a long press,
 | Shortcut | Action | Hold | Action |
 |---|---|---|---|
 | F+0 | FM broadcast | 0 | Doppler tracking |
-| F+1 / 2 / 3 | Band / active VFO in dual mode / VFO or memory | 3 | Spectrum |
+| F+1 / 2 / 3 | VFO band / active VFO in dual mode / VFO or memory | 3 | Spectrum |
 | F+4 / 5 / 6 | Frequency detection / NOAA / six power levels | 5 | NOAA SAME |
 | F+7 | CW practice | 7 | Memory scan list or dual VFO range |
 | F+8 / 9 / ✱ | Reverse / call channel / scan | F | Lock or unlock |
@@ -107,8 +107,8 @@ Firmware PRs target `dev`. The stable branch is `motorola_r7`. CPS is served fro
 | [cuppa-joe/dsame](https://github.com/cuppa-joe/dsame) | SAME field parsing adapted to C | [ISC](App/app/same/LICENSE-dsame) |
 | [cbs228/sameold](https://github.com/cbs228/sameold) | Reference for repetition and errors, no Rust demodulator port | [MIT](App/app/same/LICENSE-sameold) / Apache-2.0 |
 
-The [upstream Dondji site](https://ethanyan6.github.io/Dondji/) is maintained by the original project. Field reports came from the user. See the [SAME notes](App/app/same/README.md) for simulated tests.
+The [upstream Dondji site](https://ethanyan6.github.io/Dondji/) is maintained by the original project. Field reports came from the user. [Offline tests](docs/fusion/history/audit.md) used [dsame recordings](https://github.com/cuppa-joe/dsame/tree/master/sample%20alert) and [sameold samples](https://github.com/cbs228/sameold/tree/develop/sample). See the [source and license notes](App/app/same/README.md).
 
 ## License and disclaimer
 
-Source code is licensed under [Apache-2.0](LICENSE). Third-party components retain their own terms. BD1AHN manages the Dondji name, logo and official identity. Fusion is an independent derivative. See [NOTICE](NOTICE), [trademark policy](TRADEMARK.md) and [commercial use](COMMERCIAL_USE.md). Back up before flashing, follow local radio regulations and use at your own risk.
+Source code is licensed under [Apache-2.0](LICENSE). Third-party components retain their own terms. BD1AHN manages the Dondji name, logo and official identity. Fusion is an independent derivative. Contact BD1AHN for brand authorization or official partnerships. See [NOTICE](NOTICE), [trademark policy](TRADEMARK.md) and [commercial use](COMMERCIAL_USE.md). Back up before flashing, follow local radio regulations and use at your own risk.

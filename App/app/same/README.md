@@ -4,7 +4,17 @@
 
 用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的 RWT（每周例行测试）。Dev0.5 继承此接收实现并通过现有软件回归，见[验收记录](../../../docs/fusion/Dev0.5/README.md)。
 
-## 历史 FSK 版本（已停用，以下按键和固件摘要不再适用）
+## 来源
+
+- [dsame.py](https://github.com/cuppa-joe/dsame/blob/23cdd5d03419c3ed316673c81a6cad436e429fbb/dsame.py) 的前后段和地区字段拆分改写为定长 C，见 [ISC 声明](LICENSE-dsame)。
+- [sameold](https://github.com/cbs228/sameold/tree/dd5d7c917364294448460666f5a94fc9e1fd6f70/crates/sameold/src/receiver) 的重复判定和错误处理思路，采用完整报头比较，未移植 Rust 解调或逐位多数纠错。MIT / Apache-2.0 双许可，随附 [MIT 声明](LICENSE-sameold)。分发时连同以上声明和原项目许可一并保留。
+
+## 当前实现与测试
+
+软件 AFSK 解调见 [modem.c](modem.c)，字段解析、重复确认及事件映射见 [same.c](same.c) 与 [events.c](events.c)。在仓库根目录执行 `sh App/app/same/test/run.sh` 运行离线回归。实播与模拟结果见[接收记录](../../../docs/fusion/reception/README.md)。
+
+<details>
+<summary>历史 FSK 实验版，已停用。以下按键、资源数字及验收步骤仅适用于旧构建。</summary>
 
 ### Fusion NOAA SAME 接收实验版
 
@@ -35,11 +45,6 @@
 
 MDC1200 当前用 ADC 软件接收。复用原独占模式入口停采样，保留设置，退出由正常 10 ms 任务按门控重新采样。中途的 MDC 帧不续接。恢复配置不回放挂起中断或 FIFO 内容。未使用 Ferrite、multimon-ng、软件音频解调或调试串口。
 
-## 来源
-
-- [dsame.py](https://github.com/cuppa-joe/dsame/blob/23cdd5d03419c3ed316673c81a6cad436e429fbb/dsame.py) 的前后段和地区字段拆分改写为定长 C，见 [ISC 声明](LICENSE-dsame)。
-- [sameold](https://github.com/cbs228/sameold/tree/dd5d7c917364294448460666f5a94fc9e1fd6f70/crates/sameold/src/receiver) 的重复判定和错误处理思路，采用完整报头比较，未移植 Rust 解调或逐位多数纠错。MIT / Apache-2.0 双许可，随附 [MIT 声明](LICENSE-sameold)。分发时连同以上声明和原项目许可一并保留。
-
 ## 软件复核
 
 仓库根目录使用 xPack Arm GNU 13.3.1-1.1、CMake、Ninja 和 Fusion Release LTO。主机测试用 GCC、ASan 和 UBSan。ELF 测试需 Python unicorn 和 pyelftools。
@@ -68,3 +73,5 @@ python3 App/app/same/test/keys.py
 -fstack-usage 和 -fcallgraph-info=su 链接所得二进制哈希相同。main 112 B，APP_RunReceiver 216 B，含低电量关机、状态栏和字库显示路径的可见最长直接调用链合计约 776 B。链接脚本已预留 1024 B 栈。间接调用、库内部和中断叠加未计入，不能作为最坏栈上界。
 
 [历史 FSK 构建的固件（b198ecc0 归档）](https://github.com/majialo/Dondji/blob/b198ecc0/docs/firmware/Dondji.fusion.bin) SHA-256 为 `d58df9cb5252dfa5299602a7cd17239074ed116899020c9c5e681318ad6fc156`。
+
+</details>
