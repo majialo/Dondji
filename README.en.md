@@ -2,149 +2,113 @@
 
 <div align="center">
 
-# 🚀 Dondji
+# Dondji Fusion · Peter Edition
 
-> Open-source radio firmware project · UV-K1 / UV-K5·K6 V3 (PY32F071)
+[**Fusion CPS**](https://majialo.github.io/Dondji/)　·　[中文](README.zh.md)　·　[English](README.en.md)　·　[GitHub](https://github.com/majialo/Dondji/tree/dev)
 
-<p>
-  <a href="./README.md">🏠 Home</a> |
-  <a href="./README.zh.md">🇨🇳 中文</a>
-</p>
+`PY32F071`　`UV-K1 / UV-K5(8) / K6 V3`　`Apache-2.0`
 
 </div>
 
----
+Fusion is a Chinese-language handheld radio firmware based on BD1AHN’s Dondji. Its 128×64 display supports satellite pass tracking, North American weather alerts and local Morse practice.
 
-## Maintainer
+**Install**　Download the BIN above and open [Fusion CPS](https://majialo.github.io/Dondji/) in desktop Chrome or Edge. Back up this radio’s calibration, settings and channels before following the [installation guide in Chinese](docs/fusion/manual.md#硬件与安装). Fusion lives on `dev`. The repository defaults to `motorola_r7`.
 
-**BD1AHN**
+## Features
 
-## Official Website
+- **Everyday listening**　Single and dual VFO views, Chinese channel names, list and range scans, spectrum display, frequency detection, FM broadcast, live DTMF and MDC1200 caller ID.
+- **Weather radio**　Seven NOAA channels, software SAME demodulation, Chinese event names, area codes, issue time and validity period.
+- **Local CW**　Straight-key practice and keypad text conversion at 5–40 WPM. On Dev0.5.2, users reported working recognition and playback progress but idle noise and no sidetone. [PR #8](https://github.com/majialo/Dondji/pull/8) contains a candidate fix.
 
-https://ethanyan6.github.io/Dondji/
+### 🛰️ Automatic Doppler compensation
 
----
+As a satellite approaches and recedes, its downlink shifts in frequency. Tune the nominal downlink, hold **0**, then press **4** to enter time to rise, pass duration, maximum elevation and orbital altitude. After the countdown, the radio models the shift and retunes the receiver throughout the pass. Use **↑ / ↓** for fine tuning and **✱** to change the step.
 
-## Commercial Cooperation Statement
+The radio calculates corrections onboard without a connected computer. **Tracking is receive-only. Transmission is disabled.** Fusion ports [MarcBoettinger’s MIT-licensed calculations and input logic](https://github.com/MarcBoettinger/uv-k1-k5v3_Doppler/tree/5ba4125) to Dondji’s tuning, display and receiver restoration paths. [Controls and model](App/app/doppler/README.md)
 
-The source code of **Dondji** is released under the **Apache License 2.0**.
+#### A New Year greeting from about 400 km above Earth
 
-The source code is freely available for use, including use in commercial products, subject to the terms of the Apache License 2.0.
+On December 31, 2026, an operator in Norman, Oklahoma tracked the International Space Station downlink on a Quansheng handheld running the Fusion Dev0.5.3 candidate. Fusion handled Doppler compensation. **External SSTV software** decoded the received audio into the holiday greeting.
 
-However, the following are considered brand and official identity assets of the Dondji project:
+| Field | Reception conditions |
+|---|---|
+| Local date | 2026-12-31 CST |
+| Location | Norman, Oklahoma, USA |
+| Receiver | Quansheng handheld |
+| Firmware | Fusion Dev0.5.3 (unmerged candidate) |
+| Build | [c7e8d5e6](https://github.com/majialo/Dondji/commit/c7e8d5e6221531200ae693e07de1f45918712eeb) |
+| Antenna | Standard flexible whip, about 40 cm |
+| Doppler correction | Automatic, onboard Fusion |
+| Image decoding | External SSTV software |
+| Image | 2/12 |
+| ISS call signs | NA1SS / RS0ISS |
 
-* The **Dondji** name;
-* The Dondji logo;
-* The official website;
-* The official firmware flashing portal;
-* Official project identity;
-* Official certification;
-* Official cooperation or partnership.
+The [reception log](docs/fusion/reception/README.md) documents one pass. No tracking accuracy or performance gain was measured.
 
-If a commercial entity wishes to obtain any of the following brand or official cooperation rights:
+## NOAA SAME field result
 
-* Dondji brand authorization;
-* Dondji co-branded products or partnerships;
-* Official certification;
-* Official cooperation or partnership;
-* Official brand promotion or support;
+On Dev0.4, a user received and parsed a real NOAA **Required Weekly Test (RWT)** broadcast. The [acceptance record](docs/fusion/Dev0.5/README.md) documents that report. The LCD images below are simulations. A single test cannot guarantee future alerts. Follow official warning channels as well.
 
-please contact:
+## LCD gallery
 
-**BD1AHN**
-
-> Commercial use of Dondji source code and authorization to use the Dondji brand or claim an official relationship are separate matters.
-
-For more information:
-
-* Commercial Use Policy: [COMMERCIAL_USE.md](https://github.com/EthanYan6/Dondji/blob/motorola_r7/COMMERCIAL_USE.md)
-* Trademark & Brand Policy: [TRADEMARK.md](https://github.com/EthanYan6/Dondji/blob/motorola_r7/TRADEMARK.md)
-
----
-
-## Fusion
-
-Fusion is the fixed-Chinese edition for supported PY32F071 UV-K1 and UV-K5(8)/K6 V3 hardware. It includes single and dual VFO screens, six power selections, FM broadcast reception, spectrum and frequency scanning, receive-only satellite Doppler tracking, MDC1200 and live DTMF.
-
-The user confirmed reception and parsing of an actual NOAA Required Weekly Test (RWT) broadcast on Dev0.4. See the release index for subsequent software tests. Forecast and warning information should come from official sources. [Acceptance and build results](firmware/README.md)
-
-| Press F, then | Action | Hold | Action |
-|---|---|---|---|
-| 0 | FM broadcast | 0 | Doppler |
-| 1 / 2 / 3 | Band / A–B / VFO–memory | 3 | Spectrum |
-| 4 / 5 / 6 | Frequency detection / NOAA / power | 5 | NOAA SAME |
-| 8 / 9 / * | Reverse / call memory / scan | 7 | Scan list or VFO range |
-
-F+7 opens the [local CW trainer](docs/fusion/gallery/README.md#cw). Tap MENU to switch between keying and text playback. See the [updated Chinese instructions](docs/fusion/manual.md#本地-cw-练习器). For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](firmware/README.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
-
-## LCD preview
-
-| Single VFO | Dual VFO | NOAA SAME |
+| Single VFO | Dual VFO | Simulated SAME |
 |---|---|---|
-| ![Single VFO](docs/fusion/gallery/vfo/single.png) | ![Dual VFO](docs/fusion/gallery/vfo/dual.png) | ![NOAA monitoring](docs/fusion/gallery/same/noaa-listen.png) |
-| **Doppler** | **FM** | **About** |
-| ![Doppler tracking](docs/fusion/gallery/doppler/doppler-track.png) | ![FM broadcast](docs/fusion/gallery/radio/fm.png) | ![Fusion Dev0.5 About](docs/fusion/gallery/settings/about.png) |
+| ![VFO](docs/fusion/gallery/vfo/single.png) | ![Dual VFO](docs/fusion/gallery/vfo/dual.png) | ![SAME](docs/fusion/gallery/same/noaa-alert.png) |
+| **Doppler** | **FM** | **CW** |
+| ![Doppler](docs/fusion/gallery/doppler/doppler-track.png) | ![FM](docs/fusion/gallery/radio/fm.png) | ![CW](docs/fusion/gallery/cw/play.png) |
 
-These 128×64 frames come from the Dev0.5 ARM virtual CPU test with simulated inputs. The [full gallery](docs/fusion/gallery/README.md) labels the version and test environment of each image.
+The [gallery](docs/fusion/gallery/README.md) identifies the build and simulation environment for each 128×64 frame.
 
-## Build
+## Hardware and quick start
 
-```bash
+Use only supported **PY32F071** boards in the UV-K1 or UV-K5(8) / K6 V3. Check the board and processor before flashing. The display uses an [external Chinese font](docs/font/cn_font.bin). Skip the font write if About shows CN Font OK.
+
+From the main screen, tap and release F before the second key. For a long press, hold the key directly.
+
+| Shortcut | Action | Hold | Action |
+|---|---|---|---|
+| F+0 | FM broadcast | 0 | Doppler tracking |
+| F+1 / 2 / 3 | Band / active VFO in dual mode / VFO or memory | 3 | Spectrum |
+| F+4 / 5 / 6 | Frequency detection / NOAA / six power levels | 5 | NOAA SAME |
+| F+7 | CW practice | 7 | Memory scan list or dual VFO range |
+| F+8 / 9 / ✱ | Reverse / call channel / scan | F | Lock or unlock |
+
+## Guides and changes
+
+[Chinese manual](docs/fusion/manual.md) · [Releases and checksums](firmware/README.md) · [History](CHANGELOG.md) · [Documentation](docs/fusion/README.md)
+
+## Build and development
+
+Run from the repository root with xPack Arm GNU 13.3.1-1.1, CMake, Ninja and Python 3. The last command verifies the release index.
+
+```sh
 cmake --preset Fusion
 cmake --build --preset Fusion
+python3 tools/fusion_release.py check
 ```
 
-The binary is `build/Fusion/Dondji.fusion.bin`. The official upstream flasher is described below. For this build, download the BIN above and select it as a local file.
+The output is `build/Fusion/Dondji.fusion.bin`. Local builds carry the current commit ID. Use the release index for archived binaries.
 
-Upstream credits and distribution terms are in [NOTICE](NOTICE) and [LICENSE](LICENSE).
+## Branches and versions
 
-## 🌐 Web Flash Tool
+Firmware PRs target `dev`. The stable branch is `motorola_r7`. CPS is served from `/docs` on `feature/fusion-integrity`. Reserve a firmware version with `python3 tools/fusion_release.py branch <slug>`. Commits on that branch share a version and carry different Git SHAs. Documentation changes need no reservation. [Branch inventory](docs/fusion/branches.md)
 
-Flash firmware and font data directly from your browser — no software installation needed.
+## Acknowledgments
 
-👉 **https://ethanyan6.github.io/Dondji/**
+| Project | Contribution | License |
+|---|---|---|
+| [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Original open UV-K5 firmware reimplementation | Apache-2.0 |
+| [OneOfEleven/uv-k5-firmware-custom](https://github.com/OneOfEleven/uv-k5-firmware-custom) | Custom firmware lineage via egzumer | Apache-2.0 |
+| [fagci/uv-k5-firmware-fagci-mod](https://github.com/fagci/uv-k5-firmware-fagci-mod) | Parallel firmware modifications via egzumer | Apache-2.0 |
+| [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Combined the two custom branches | Apache-2.0 |
+| [armel/uv-k5-firmware-custom](https://github.com/armel/uv-k5-firmware-custom) | F4HWN firmware lineage | Apache-2.0 |
+| [EthanYan6/Dondji](https://github.com/EthanYan6/Dondji) | Direct upstream by BD1AHN, including Chinese UI, keypad input, CW trainer and web tools | Apache-2.0 |
+| [MarcBoettinger/uv-k1-k5v3_Doppler](https://github.com/MarcBoettinger/uv-k1-k5v3_Doppler) | Ported Doppler calculations and input code | [MIT](App/app/doppler/LICENSE) |
+| [cuppa-joe/dsame](https://github.com/cuppa-joe/dsame) | SAME field parsing adapted to C | [ISC](App/app/same/LICENSE-dsame) |
+| [cbs228/sameold](https://github.com/cbs228/sameold) | Reference for repetition and errors, no Rust demodulator port | [MIT](App/app/same/LICENSE-sameold) / Apache-2.0 |
 
-| Feature | Description |
-|---------|-------------|
-| Flash Firmware | Pull latest from GitHub Releases, or select a local .bin file |
-| Flash Font | Write 6766 Chinese characters (full GB2312) to SPI Flash for channel naming |
-| Dump / Restore Calibration | Export or restore device calibration data |
-| Backup / Restore Config | Export or restore menu and key settings |
-| Freq Program | Channel / config programming (for this firmware) |
-| Boot Logo | Upload a custom 128×64 boot image |
+The [upstream Dondji site](https://ethanyan6.github.io/Dondji/) is maintained by the original project. Field reports came from the user. See the [SAME notes](App/app/same/README.md) for simulated tests.
 
-**Steps:**
-1. Open [flash page](https://ethanyan6.github.io/Dondji/) in Chrome / Edge
-2. **Flash firmware**: Hold PTT while powering on → USB connect → Click "Flash"
-3. **Flash font**: After firmware boots (no PTT needed) → USB connect → Click "Flash Font"
+## License and disclaimer
 
-> Font flashing requires this custom firmware to be installed first. Font data is written to SPI Flash via USB; the firmware auto-skips re-writing on subsequent boots.
-
-**Font Technical Details:**
-
-| Parameter | Value |
-|-----------|-------|
-| Font file | `docs/font/cn_font.bin` |
-| SPI Flash start address | `0x024000` |
-| Character count | 6766 (full GB2312) |
-| Font size | 205,367 bytes (about 200 KB) |
-| SPI Flash usage | ~9.8% (total capacity 2MB) |
-
----
-
-## ⚠️ Disclaimer
-
-* Flash at your own risk
-* Not official firmware
-
----
-
-## ❤️ Support
-
-Give a ⭐ if you like this project!
-
----
-
-## 🙏 Thanks
-
-* BA4QHC
+Source code is licensed under [Apache-2.0](LICENSE). Third-party components retain their own terms. BD1AHN manages the Dondji name, logo and official identity. Fusion is an independent derivative. See [NOTICE](NOTICE), [trademark policy](TRADEMARK.md) and [commercial use](COMMERCIAL_USE.md). Back up before flashing, follow local radio regulations and use at your own risk.
