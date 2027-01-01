@@ -594,15 +594,24 @@ static __attribute__((noinline)) void DrawCW(void)
     ST7565_BlitFullScreenDualVfoTightTop();
 }
 
-// Never call PlayTone/PlaySingleTone here: both enable transmit circuitry.
-// REG_30 stays audio-only until all physical inputs are stably released.
+// Match the original CW and key beep path. PlayTone uses REG_30=0x0302
+// (AF DAC, discriminator and tone DSP only). Never use PlaySingleTone:
+// it enables the full TX link including PLL, PA gain and microphone.
+static void silenceCW(void)
+{
+    BK4819_EnterTxMute();
+    AUDIO_AudioPathOff();
+    BK4819_WriteRegister(BK4819_REG_70, 0);
+    BK4819_WriteRegister(BK4819_REG_30, 0);
+}
+
 __attribute__((noinline)) void APP_RunCW(void)
 {
     if (gK5startup || gFmRadioMode || gCurrentFunction == FUNCTION_TRANSMIT || gPttIsPressed ||
         gDualPttTxVfo != UINT8_MAX || SerialConfigInProgress() || gScanStateDir != SCAN_OFF ||
         gCssBackgroundScan || SCANNER_IsScanning() || gReducedService) return;
 
-    static const uint8_t regs[] = {0x30,0x37,0x47,0x70,0x71};
+    static const uint8_t regs[] = {0x30,0x37,0x47,0x50,0x70,0x71};
     uint16_t saved[sizeof regs];
     for (unsigned i=0; i<sizeof regs; i++) saved[i] = BK4819_ReadRegister(regs[i]);
     if ((saved[0] & (BK4819_REG_30_ENABLE_PA_GAIN | BK4819_REG_30_ENABLE_MIC_ADC |
@@ -612,18 +621,14 @@ __attribute__((noinline)) void APP_RunCW(void)
     bool speaker = gEnableSpeaker, light = BACKLIGHT_IsOn();
     uint16_t countdown = gBacklightCountdown_500ms;
     MDC1200_AppDisableRx();
-    AUDIO_AudioPathOff();
+    silenceCW();
     gEnableSpeaker = false;
-    BK4819_WriteRegister(0x30, 0);
     BK4819_WriteRegister(0x37, 0x9D1F);
-    BK4819_WriteRegister(0x70, 0);
-    BK4819_SetAF(BK4819_AF_BEEP);
-    BK4819_WriteRegister(0x30, BK4819_REG_30_ENABLE_AF_DAC | BK4819_REG_30_ENABLE_DISC_MODE);
-    AUDIO_AudioPathOn();
     BACKLIGHT_TurnOn();
     initCW();
-    bool ready = false, tone = false;
-    uint8_t released = 0, lastPitch = 255;
+    bool ready = false;
+    uint8_t released = 0;
+    uint16_t playing = 0;
     uint32_t last = SCHEDULER_GetTicks10ms();
     while (!gReducedService) {
         uint32_t now = SCHEDULER_GetTicks10ms();
@@ -641,14 +646,15 @@ __attribute__((noinline)) void APP_RunCW(void)
             updateCW(key, ptt, now - last);
         }
         last = now;
-        if (lastPitch != cw.pitch) {
-            lastPitch = cw.pitch;
-            BK4819_WriteRegister(0x71, (pitch()*1353245u + 65536u) >> 17);
-        }
-        if (tone != audible()) {
-            tone = audible();
-            BK4819_WriteRegister(0x70, tone ? BK4819_REG_70_ENABLE_TONE1 |
-                                 (28u << BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN) : 0);
+        uint16_t hz = audible() ? pitch() : 0;
+        if (playing != hz) {
+            if (playing) silenceCW();
+            if (hz) {
+                BK4819_PlayTone(hz, true);
+                AUDIO_AudioPathOn();
+                BK4819_ExitTxMute();
+            }
+            playing = hz;
         }
         if (cw.dirty) {
             cw.dirty = false;
@@ -663,9 +669,7 @@ __attribute__((noinline)) void APP_RunCW(void)
             if (low != gLowBattery) cw.dirty = true;
         }
     }
-    AUDIO_AudioPathOff();
-    BK4819_WriteRegister(0x70, 0);
-    BK4819_WriteRegister(0x30, 0);
+    silenceCW();
     if (gReducedService) {
         // Shutdown already disabled the receiver. Keep inputs captured.
         released = 0;
