@@ -21,12 +21,5 @@ RX 行显示 BK4819 实际设定的频率，以 10 Hz 为单位。超出本机�
 在仓库根目录可运行算法与适配测试。适配测试使用模拟寄存器和按键，验证整轮过境、纯接收控制及退出恢复。
 
 ```sh
-cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  App/app/doppler/test/test_core.c -o ./test-doppler-core -lm
-./test-doppler-core
-cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  -DENABLE_FEAT_F4HWN -DENABLE_CHINESE -DENABLE_FMRADIO \
-  -DENABLE_WIDE_RX -DENABLE_BK4829_RX_760 -IApp \
-  App/app/doppler/test/test_adapter.c App/app/same/*.c App/frequencies.c -o ./test-doppler-adapter
-./test-doppler-adapter
+sh App/app/same/test/run.sh
 ```

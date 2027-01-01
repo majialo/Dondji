@@ -1,12 +1,22 @@
 # Fusion 软件 AFSK 接收
 
-主界面 F+5 或长按 5。参阅[操作手册](../../../docs/fusion/manual.md)及[开发报告](../../../docs/fusion/audit.md)。旧硬件方案在 K1、K6 V3 未通过，以下只作历史记录。不得作为唯一安全预警来源。
+主界面 F+5 或长按 5。参阅[操作手册](../../../docs/fusion/manual.md)及[开发报告](../../../docs/fusion/history/audit.md)。旧硬件方案在 K1、K6 V3 未通过，以下只作历史记录。不得作为唯一安全预警来源。
 
 用户已在 Dev0.4 真机上成功接收并解析 NOAA 实际广播的 RWT（每周例行测试）。Dev0.5 继承此接收实现并通过现有软件回归，见[验收记录](../../../docs/fusion/Dev0.5/README.md)。
 
-## 历史 FSK 版本（已停用，以下按键和固件摘要不再适用）
+## 来源
 
-# Fusion NOAA SAME 接收实验版
+- [dsame.py](https://github.com/cuppa-joe/dsame/blob/23cdd5d03419c3ed316673c81a6cad436e429fbb/dsame.py) 的前后段和地区字段拆分改写为定长 C，见 [ISC 声明](LICENSE-dsame)。
+- [sameold](https://github.com/cbs228/sameold/tree/dd5d7c917364294448460666f5a94fc9e1fd6f70/crates/sameold/src/receiver) 的重复判定和错误处理思路，采用完整报头比较，未移植 Rust 解调或逐位多数纠错。MIT / Apache-2.0 双许可，随附 [MIT 声明](LICENSE-sameold)。分发时连同以上声明和原项目许可一并保留。
+
+## 当前实现与测试
+
+软件 AFSK 解调见 [modem.c](modem.c)，字段解析、重复确认及事件映射见 [same.c](same.c) 与 [events.c](events.c)。在仓库根目录执行 `sh App/app/same/test/run.sh` 运行离线回归。实播与模拟结果见[接收记录](../../../docs/fusion/reception/README.md)。
+
+<details>
+<summary>历史 FSK 实验版，已停用。以下按键、资源数字及验收步骤仅适用于旧构建。</summary>
+
+### Fusion NOAA SAME 接收实验版
 
 **只能用于接收验收。尚无 BK4829 真机解调结果，不能作为可靠的气象安全预警设备。** 本次没有刷机或发射任何信号。以 dev 合并 PR #3 后的 9b768fdc 为基准，包含 c7bcf648。本分支固件来自 fd70ef32。
 
@@ -34,11 +44,6 @@
 | 3F、0C、02 | 轮询同步、FIFO 和结束中断。同步后最长 5 秒，异常重装，未同步时保持等待 |
 
 MDC1200 当前用 ADC 软件接收。复用原独占模式入口停采样，保留设置，退出由正常 10 ms 任务按门控重新采样。中途的 MDC 帧不续接。恢复配置不回放挂起中断或 FIFO 内容。未使用 Ferrite、multimon-ng、软件音频解调或调试串口。
-
-## 来源
-
-- [dsame.py](https://github.com/cuppa-joe/dsame/blob/23cdd5d03419c3ed316673c81a6cad436e429fbb/dsame.py) 的前后段和地区字段拆分改写为定长 C，见 [ISC 声明](LICENSE-dsame)。
-- [sameold](https://github.com/cbs228/sameold/tree/dd5d7c917364294448460666f5a94fc9e1fd6f70/crates/sameold/src/receiver) 的重复判定和错误处理思路，采用完整报头比较，未移植 Rust 解调或逐位多数纠错。MIT / Apache-2.0 双许可，随附 [MIT 声明](LICENSE-sameold)。分发时连同以上声明和原项目许可一并保留。
 
 ## 软件复核
 
@@ -68,3 +73,5 @@ python3 App/app/same/test/keys.py
 -fstack-usage 和 -fcallgraph-info=su 链接所得二进制哈希相同。main 112 B，APP_RunReceiver 216 B，含低电量关机、状态栏和字库显示路径的可见最长直接调用链合计约 776 B。链接脚本已预留 1024 B 栈。间接调用、库内部和中断叠加未计入，不能作为最坏栈上界。
 
 [历史 FSK 构建的固件（b198ecc0 归档）](https://github.com/majialo/Dondji/blob/b198ecc0/docs/firmware/Dondji.fusion.bin) SHA-256 为 `d58df9cb5252dfa5299602a7cd17239074ed116899020c9c5e681318ad6fc156`。
+
+</details>
