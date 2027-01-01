@@ -30,6 +30,8 @@ Fusion 是基于 BD1AHN 的 Dondji（叮咚鸡）开发的中文手持电台固�
 
 2026 年 12 月 31 日，在美国俄克拉荷马州 Norman，操作者使用搭载 Fusion Dev0.5.3 候选固件的全胜手持对讲机，通过 Fusion 内置的自动多普勒补偿跟踪国际空间站下行信号。**外部 SSTV 软件**将收到的音频解码为这张新年贺图。
 
+<p align="center"><img src="docs/fusion/reception/iss-sstv/20261231_232410.png" alt="ISS SSTV · 2/12 · NA1SS / RS0ISS"></p>
+
 | 测试项目 | 实际接收条件 |
 |---|---|
 | 接收日期 | 2026-12-31 CST |

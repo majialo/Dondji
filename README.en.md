@@ -30,6 +30,8 @@ The radio calculates corrections onboard without a connected computer. **Trackin
 
 On December 31, 2026, an operator in Norman, Oklahoma tracked the International Space Station downlink on a Quansheng handheld running the Fusion Dev0.5.3 candidate. Fusion handled Doppler compensation. **External SSTV software** decoded the received audio into the holiday greeting.
 
+<p align="center"><img src="docs/fusion/reception/iss-sstv/20261231_232410.png" alt="ISS SSTV · 2/12 · NA1SS / RS0ISS"></p>
+
 | Field | Reception conditions |
 |---|---|
 | Local date | 2026-12-31 CST |
