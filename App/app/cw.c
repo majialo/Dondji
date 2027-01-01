@@ -19,36 +19,8 @@
  */
 
 
-#include "app/cw.h"
-#include "app/mdc1200_app.h"
-#include "keyboard_state.h"
-#include "../driver/bk4819.h"
-#include "../driver/gpio.h"
-#include "../driver/backlight.h"
-#include "../driver/system.h"
-#include "../audio.h"
-#include "../font.h"
-#include "../ui/helper.h"
 #include <string.h>
-
-#ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
-#include "screenshot.h"
-#endif
-
-static bool isInitialized;
-static KeyboardState kbd;
-
-#define CW_CHAR_BUFFER_SIZE 8
-static char cwCharBuffer[CW_CHAR_BUFFER_SIZE];
-static uint8_t cwCharIndex;
-
-#define CW_TEXT_BUFFER_SIZE 48
-static char cwTextBuffer[CW_TEXT_BUFFER_SIZE];
-static uint8_t cwTextIndex;
-
-// Auto-confirm timeout (15 loops * 40ms = 600ms)
-#define AUTO_CONFIRM_TIMEOUT 15
-static uint8_t idleCounter;
+#include "app/letters.h"
 
 // Compact morse encoding: 3 bits length (1-5 -> 0-4) + 5 bits pattern (0=dot, 1=dash)
 // Formula: encoded = ((len-1) << 5) | pattern
@@ -115,6 +87,38 @@ static char DecodeMorse(const char *code)
     }
     return '?';
 }
+
+#ifndef ENABLE_DOPPLER
+#include "app/cw.h"
+#include "app/mdc1200_app.h"
+#include "keyboard_state.h"
+#include "../driver/bk4819.h"
+#include "../driver/gpio.h"
+#include "../driver/backlight.h"
+#include "../driver/system.h"
+#include "../audio.h"
+#include "../font.h"
+#include "../ui/helper.h"
+#include <string.h>
+
+#ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
+#include "screenshot.h"
+#endif
+
+static bool isInitialized;
+static KeyboardState kbd;
+
+#define CW_CHAR_BUFFER_SIZE 8
+static char cwCharBuffer[CW_CHAR_BUFFER_SIZE];
+static uint8_t cwCharIndex;
+
+#define CW_TEXT_BUFFER_SIZE 48
+static char cwTextBuffer[CW_TEXT_BUFFER_SIZE];
+static uint8_t cwTextIndex;
+
+// Auto-confirm timeout (15 loops * 40ms = 600ms)
+#define AUTO_CONFIRM_TIMEOUT 15
+static uint8_t idleCounter;
 
 static void ConfirmChar(void)
 {
@@ -274,3 +278,415 @@ void APP_RunCW(void)
         SYSTEM_DelayMs(40);
     }
 }
+#else
+// Fusion local trainer. One unit is 120 / WPM scheduler ticks.
+// Keep fractional ticks across edges, including the inter-character gap.
+enum { T = 120, CAP = 64 };
+enum { STOP, PLAY, PAUSE };
+static struct {
+    char manual[CAP], text[CAP], pending[9], code[6];
+    uint16_t age;
+    int16_t left, automatic;
+    uint8_t speed, state, pos, part, candidate, pitch;
+    bool editor, digits, loop, mark, word, straight, dirty, quit;
+    KEY_Code_t queued, raw, key;
+    uint8_t hold;
+    bool ptt, pulse, switchPending;
+} cw;
+
+static void encode(char ch)
+{
+    unsigned n = morseEncode[ch >= 'A' ? ch - 'A' : ch - '0' + 26];
+    unsigned len = 1 + (n >> 5);
+    cw.code[len] = 0;
+    while (len) {
+        cw.code[--len] = n & 1 ? '-' : '.';
+        n >>= 1;
+    }
+}
+
+static void append(char *buf, char ch)
+{
+    unsigned n = strlen(buf);
+    if (ch == ' ' && (!n || buf[n-1] == ' ')) return;
+    if (n == CAP - 1) {
+        memmove(buf, buf + 1, --n);
+    }
+    buf[n] = ch;
+    buf[n+1] = 0;
+}
+
+static void erase(char *buf)
+{
+    unsigned n = strlen(buf);
+    if (n) buf[n-1] = 0;
+}
+
+static void confirm(void)
+{
+    if (*cw.pending) {
+        append(cw.manual, DecodeMorse(cw.pending));
+        *cw.pending = 0;
+        cw.dirty = cw.word = true;
+    }
+}
+
+static void element(bool dash)
+{
+    unsigned n = strlen(cw.pending);
+    if (n < sizeof(cw.pending)-1) {
+        cw.pending[n] = dash ? '-' : '.';
+        cw.pending[n+1] = 0;
+    }
+    cw.age = 0;
+    cw.word = false;
+    cw.dirty = true;
+}
+
+static void start(void)
+{
+    cw.part = cw.pos = cw.left = 0;
+    cw.mark = false;
+    while (cw.text[cw.pos] == ' ') cw.pos++;
+    cw.state = cw.text[cw.pos] ? PLAY : STOP;
+}
+
+static void playback(void)
+{
+    if (cw.left > 0) return;
+    cw.dirty = true;
+    if (!cw.mark) {
+        if (!cw.text[cw.pos]) {
+            if (!cw.loop) { cw.state = STOP; return; }
+            cw.pos = 0;
+            while (cw.text[cw.pos] == ' ') cw.pos++;
+        }
+        encode(cw.text[cw.pos]);
+        cw.left += cw.code[cw.part] == '-' ? 3*T : T;
+    } else if (cw.code[++cw.part]) {
+        cw.left += T;
+    } else {
+        cw.part = 0;
+        cw.pos++;
+        bool space = cw.text[cw.pos] == ' ';
+        while (cw.text[cw.pos] == ' ') cw.pos++;
+        if (!cw.text[cw.pos] && !cw.loop) cw.state = STOP;
+        cw.left += space || !cw.text[cw.pos] ? 7*T : 3*T;
+    }
+    cw.mark = !cw.mark;
+}
+
+static void edit(KEY_Code_t key)
+{
+    char ch;
+    if (key == KEY_PTT) {
+        if (cw.state == STOP) start();
+        else cw.state = cw.state == PLAY ? PAUSE : PLAY;
+        return;
+    }
+    if (key == KEY_SIDE1) { start(); return; }
+    if (key == KEY_SIDE2) { cw.loop = !cw.loop; return; }
+    if (key == KEY_F) { cw.digits = !cw.digits; cw.candidate = 0; return; }
+    if (key == KEY_EXIT) {
+        if (cw.candidate) { cw.candidate = 0; return; }
+        erase(cw.text);
+    } else {
+        if (key > KEY_9) return;
+        if (cw.digits) ch = '0' + key;
+        else if (cw.candidate) {
+            const char *letters = MENU_GetMemNameLettersByKey(cw.candidate);
+            if (!key || key > strlen(letters)) return;
+            ch = letters[key-1] - 'a' + 'A';
+            cw.candidate = 0;
+        } else if (key == KEY_1) ch = ' ';
+        else { if (key) cw.candidate = key; return; }
+        append(cw.text, ch);
+    }
+    cw.state = STOP;
+    cw.mark = false;
+}
+
+static void action(KEY_Code_t key, bool held)
+{
+    cw.dirty = true;
+    if (key == KEY_EXIT && (!cw.editor || held)) cw.quit = true;
+    else if (key == KEY_UP && cw.speed < 40) cw.speed++;
+    else if (key == KEY_DOWN && cw.speed > 5) cw.speed--;
+    else if (key == KEY_STAR) cw.pitch = (cw.pitch + 1) % 3;
+    else if (key == KEY_MENU) {
+        if (cw.straight || cw.pulse) {
+            cw.switchPending = true;
+            return;
+        }
+        cw.switchPending = false;
+        cw.automatic = 0;
+        if (cw.state == PLAY) cw.state = PAUSE;
+        cw.editor = !cw.editor;
+        cw.queued = KEY_INVALID;
+    } else if (cw.editor) edit(key);
+    else if (key == KEY_0) {
+        if (held) *cw.manual = *cw.pending = 0;
+        else erase(*cw.pending ? cw.pending : cw.manual);
+        cw.word = false;
+    } else if (key == KEY_1) {
+        confirm();
+        append(cw.manual, ' ');
+        cw.word = false;
+    } else if (key == KEY_SIDE1 || key == KEY_SIDE2) cw.queued = key;
+}
+
+static void initCW(void)
+{
+    memset(&cw, 0, sizeof(cw));
+    cw.speed = 15;
+    cw.state = STOP;
+    cw.queued = cw.raw = cw.key = KEY_INVALID;
+    cw.dirty = true;
+}
+
+// Separate PTT line keeps EXIT usable while holding the straight key.
+static __attribute__((noinline)) void updateCW(KEY_Code_t raw, bool ptt, unsigned ticks)
+{
+    unsigned dt = ticks * cw.speed;
+    if (cw.editor && cw.state == PLAY) cw.left -= (int)dt;
+    if (!cw.editor) {
+        if (cw.age < 7*T) cw.age += dt;
+        if (cw.automatic > 0) {
+            cw.automatic -= (int)dt;
+            if (cw.pulse && cw.automatic <= 0) {
+                cw.pulse = false;
+                cw.age = -cw.automatic;
+                cw.automatic += T;
+            }
+        }
+        if (!cw.straight && !cw.pulse) {
+            if (cw.age >= 3*T) confirm();
+            if (cw.age >= 7*T && cw.word) {
+                append(cw.manual, ' ');
+                cw.word = false;
+                cw.dirty = true;
+            }
+        }
+    }
+    if (raw == cw.raw && raw != cw.key) {
+        if (cw.hold < 50 && ((cw.key == KEY_EXIT && cw.editor) ||
+                             (cw.key == KEY_0 && !cw.editor) || cw.key == KEY_MENU))
+            action(cw.key, false);
+        cw.key = raw;
+        cw.hold = 0;
+        if (raw != KEY_INVALID && raw != KEY_MENU && !(raw == KEY_EXIT && cw.editor)
+            && !(raw == KEY_0 && !cw.editor)) action(raw, false);
+    } else if (cw.key != KEY_INVALID && cw.hold < 50 && ++cw.hold == 50) {
+        if ((cw.key == KEY_EXIT && cw.editor) || (cw.key == KEY_0 && !cw.editor))
+            action(cw.key, true);
+    }
+    cw.raw = raw;
+    if (cw.editor) {
+        if (ptt && !cw.ptt) action(KEY_PTT, false);
+        if (cw.state == PLAY) playback();
+    } else if (!cw.pulse) {
+        if (cw.straight && !ptt) {
+            element(cw.age >= 2*T);
+            cw.straight = false;
+        } else if (ptt && !cw.straight) {
+            cw.straight = true;
+            cw.age = 0;
+            cw.automatic = 0;
+        } else if (!ptt && cw.automatic <= 0) {
+            KEY_Code_t side = cw.queued != KEY_INVALID ? cw.queued : cw.key;
+            cw.queued = KEY_INVALID;
+            if (side == KEY_SIDE1 || side == KEY_SIDE2) {
+                element(side == KEY_SIDE2);
+                cw.pulse = true;
+                cw.automatic += side == KEY_SIDE2 ? 3*T : T;
+            } else cw.automatic = 0;
+        }
+    }
+    if (cw.switchPending && !cw.straight && !cw.pulse) action(KEY_MENU, false);
+    cw.ptt = ptt;
+}
+
+static bool audible(void)
+{
+    return !cw.quit && (cw.editor ? cw.state == PLAY && cw.mark : cw.straight || cw.pulse);
+}
+
+#ifndef CW_HOST_TEST
+#include "app/cw.h"
+#include "app/chFrScanner.h"
+#include "app/doppler/doppler_app.h"
+#include "app/fm.h"
+#include "app/mdc1200_app.h"
+#include "app/scanner.h"
+#include "audio.h"
+#include "driver/backlight.h"
+#include "driver/bk4819.h"
+#include "driver/gpio.h"
+#include "functions.h"
+#include "helper/battery.h"
+#include "misc.h"
+#include "radio.h"
+#include "scheduler.h"
+#include "settings.h"
+#include "ui/helper.h"
+#include "ui/ui.h"
+#include "external/printf/printf.h"
+
+bool gCWRequested;
+static unsigned pitch(void) { return 800 + cw.pitch * 100; }
+
+static void highlight(unsigned row, unsigned col)
+{
+    for (unsigned i=0; i<7; i++) gFrameBuffer[row][1+col*7+i] ^= 255;
+}
+
+static __attribute__((noinline)) void DrawCW(void)
+{
+    char line[22];
+    UI_DisplayClear();
+    UI_PrintStringSmallAtPixel("CW", 2, 17, 8, 23, 0);
+    UI_PrintStringSmallAtPixel(cw.editor ? "文字转码" : "手动练习", 20, 75, 8, 23, 0);
+    snprintf(line, sizeof line, "%2u WPM", cw.speed);
+    UI_PrintStringSmallAtPixel(line, 82, 127, 8, 23, 0);
+    for (unsigned i=0; i<256; i++) ((uint8_t *)gFrameBuffer)[i] ^= 255;
+
+    const char *text = cw.editor ? cw.text : cw.manual;
+    bool active = cw.editor && cw.state != STOP && cw.text[cw.pos];
+    unsigned pos = active ? cw.pos : strlen(text);
+    unsigned first = pos >= 54 ? 18 : 0;
+    for (unsigned row=2; row<=4 && first < strlen(text); row++, first+=18) {
+        strncpy(line, text+first, 18);
+        line[18] = 0;
+        UI_PrintStringSmallNormal(line, 1, 0, row);
+        if (active && pos-first < 18) highlight(row, pos-first);
+    }
+    if (active || !cw.editor) {
+        if (active) encode(cw.text[cw.pos]);
+        const char *symbols = active ? cw.code : cw.pending;
+        for (unsigned i=0; symbols[i]; i++) {
+            bool dash = symbols[i] == '-';
+            memset(&gFrameBuffer[5][i*9 + (dash ? 1 : 3)], 0x38, dash ? 7 : 3);
+            if (active && cw.mark && i == cw.part)
+                for (unsigned j=0; j<9; j++) gFrameBuffer[5][i*9+j] ^= 0x7f;
+        }
+    }
+    if (gLowBattery) strcpy(line, "LOW BAT");
+    else snprintf(line, sizeof line, "%u Hz", pitch());
+    UI_PrintStringSmallNormal(line, 77, 0, 5);
+    if (cw.editor) {
+        UI_PrintStringSmallNormal(cw.digits ? "123" : "ABC", 1, 0, 6);
+        if (cw.candidate) {
+            const char *s = MENU_GetMemNameLettersByKey(cw.candidate);
+            for (int i=0; s[i]; i++) {
+                line[0] = '1'+i;
+                line[1] = s[i]-32;
+                line[2] = 0;
+                UI_PrintStringSmallNormal(line, 32+i*23, 0, 6);
+            }
+        }
+        UI_PrintStringSmallNormal(cw.state == PLAY ? "PLAY" : cw.state == PAUSE ? "PAUSE" : "PTT >", 1, 0, 7);
+        if (cw.loop) UI_PrintStringSmallNormal("LOOP", 42, 0, 7);
+    } else {
+        UI_PrintStringSmallNormal("PTT   S1 .   S2 -", 1, 0, 6);
+        UI_PrintStringSmallNormal("0 DEL", 1, 0, 7);
+    }
+    UI_PrintStringSmallNormal("MENU <>", 78, 0, 7);
+    ST7565_BlitFullScreenDualVfoTightTop();
+}
+
+// Never call PlayTone/PlaySingleTone here: both enable transmit circuitry.
+// REG_30 stays audio-only until all physical inputs are stably released.
+__attribute__((noinline)) void APP_RunCW(void)
+{
+    if (gK5startup || gFmRadioMode || gCurrentFunction == FUNCTION_TRANSMIT || gPttIsPressed ||
+        gDualPttTxVfo != UINT8_MAX || SerialConfigInProgress() || gScanStateDir != SCAN_OFF ||
+        gCssBackgroundScan || SCANNER_IsScanning() || gReducedService) return;
+
+    static const uint8_t regs[] = {0x30,0x37,0x47,0x70,0x71};
+    uint16_t saved[sizeof regs];
+    for (unsigned i=0; i<sizeof regs; i++) saved[i] = BK4819_ReadRegister(regs[i]);
+    if ((saved[0] & (BK4819_REG_30_ENABLE_PA_GAIN | BK4819_REG_30_ENABLE_MIC_ADC |
+                     BK4819_REG_30_ENABLE_TX_DSP)) ||
+        (BK4819_ReadRegister(0x59) & 0x800) || (BK4819_ReadRegister(0x33) & 0x20)) return;
+
+    bool speaker = gEnableSpeaker, light = BACKLIGHT_IsOn();
+    uint16_t countdown = gBacklightCountdown_500ms;
+    MDC1200_AppDisableRx();
+    AUDIO_AudioPathOff();
+    gEnableSpeaker = false;
+    BK4819_WriteRegister(0x30, 0);
+    BK4819_WriteRegister(0x37, 0x9D1F);
+    BK4819_WriteRegister(0x70, 0);
+    BK4819_SetAF(BK4819_AF_BEEP);
+    BK4819_WriteRegister(0x30, BK4819_REG_30_ENABLE_AF_DAC | BK4819_REG_30_ENABLE_DISC_MODE);
+    AUDIO_AudioPathOn();
+    BACKLIGHT_TurnOn();
+    initCW();
+    bool ready = false, tone = false;
+    uint8_t released = 0, lastPitch = 255;
+    uint32_t last = SCHEDULER_GetTicks10ms();
+    while (!gReducedService) {
+        uint32_t now = SCHEDULER_GetTicks10ms();
+        if (now == last) continue;
+        KEY_Code_t key = KEYBOARD_Poll();
+        bool ptt = GPIO_IsPttPressed();
+        if (!ready || cw.quit) {
+            released = ptt || key != KEY_INVALID ? 0 : released + 1;
+            if (released >= 3) {
+                if (cw.quit) break;
+                ready = true;
+                released = 0;
+            }
+        } else {
+            updateCW(key, ptt, now - last);
+        }
+        last = now;
+        if (lastPitch != cw.pitch) {
+            lastPitch = cw.pitch;
+            BK4819_WriteRegister(0x71, (pitch()*1353245u + 65536u) >> 17);
+        }
+        if (tone != audible()) {
+            tone = audible();
+            BK4819_WriteRegister(0x70, tone ? BK4819_REG_70_ENABLE_TONE1 |
+                                 (28u << BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN) : 0);
+        }
+        if (cw.dirty) {
+            cw.dirty = false;
+            BACKLIGHT_TurnOn();
+            DrawCW();
+        }
+        BACKLIGHT_Update();
+        if (gNextTimeslice_500ms) {
+            gNextTimeslice_500ms = false;
+            bool low = gLowBattery;
+            APP_ModalBatteryTick(true);
+            if (low != gLowBattery) cw.dirty = true;
+        }
+    }
+    AUDIO_AudioPathOff();
+    BK4819_WriteRegister(0x70, 0);
+    BK4819_WriteRegister(0x30, 0);
+    if (gReducedService) {
+        // Shutdown already disabled the receiver. Keep inputs captured.
+        released = 0;
+        while (released < 3) {
+            uint32_t now = SCHEDULER_GetTicks10ms();
+            if (now == last) continue;
+            last = now;
+            released = GPIO_IsPttPressed() || KEYBOARD_Poll() != KEY_INVALID ? 0 : released + 1;
+        }
+    } else {
+        for (unsigned i=sizeof regs; i; i--) BK4819_WriteRegister(regs[i-1], saved[i-1]);
+        gEnableSpeaker = speaker;
+        if (speaker) AUDIO_AudioPathOn();
+        if (light) BACKLIGHT_TurnOn(); else BACKLIGHT_TurnOff();
+        gBacklightCountdown_500ms = countdown;
+        MDC1200_AppTick10ms();
+    }
+    gPttDebounceCounter = gDebounceCounter = 0;
+    gKeyReading0 = gKeyReading1 = KEY_INVALID;
+    gKeyBeingHeld = false;
+    gUpdateStatus = gUpdateDisplay = true;
+}
+#endif
+#endif
