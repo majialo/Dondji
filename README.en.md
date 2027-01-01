@@ -1,4 +1,4 @@
-**Fusion Dev0.5.1** · [Firmware BIN](firmware/Fusion-Dev0.5.1.bin) · [Releases, checksums and compatibility](firmware/README.md)
+**Fusion Dev0.5.2** · [Firmware BIN](firmware/Fusion-Dev0.5.2.bin) · [Releases, checksums and compatibility](firmware/README.md)
 
 <div align="center">
 
@@ -75,7 +75,7 @@ The user confirmed reception and parsing of an actual NOAA Required Weekly Test 
 | 4 / 5 / 6 | Frequency detection / NOAA / power | 5 | NOAA SAME |
 | 8 / 9 / * | Reverse / call memory / scan | 7 | Scan list or VFO range |
 
-F+7 is unassigned. For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](firmware/README.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
+F+7 opens the [local CW trainer](docs/fusion/gallery/README.md#cw). Tap MENU to switch between keying and text playback. See the [updated Chinese instructions](docs/fusion/manual.md#本地-cw-练习器). For controls, installation and settings, see the [Dev0.4 Chinese user guide](docs/fusion/Fusion-Dev0.4.pdf). For upgrading a Dev0.4 unit or adapting the CPS, see [configuration compatibility](firmware/README.md). Historical binaries and reports are linked in the [changelog](CHANGELOG.md).
 
 ## LCD preview
 

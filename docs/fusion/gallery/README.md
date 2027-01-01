@@ -8,6 +8,16 @@ The source PNGs are 128×64 monochrome frames. The gallery retains distinct view
 
 **ARM** means the identified firmware ran its drawing code in Unicorn with simulated inputs and the repository font. Spectrum frames use an instrumented build. NOAA screens use sample data.
 
+## CW
+
+Dev0.5.2 · ARM · 3c2945bc · [操作说明](../manual.md#本地-cw-练习器)
+
+| 界面 / View | LCD | 界面 / View | LCD |
+|---|---|---|---|
+| 手动练习 / Manual | ![Manual](cw/manual.png) | 已确认字符与新点 / Keying | ![Keying](cw/straight.png) |
+| 字母候选 / Letters | ![Letters](cw/letters.png) | 数字与循环 / Digits and loop | ![Digits](cw/digits.png) |
+| 播放 / Playing | ![Playing](cw/play.png) | 暂停 / Paused | ![Paused](cw/pause.png) |
+
 ## 主界面与状态 / VFO and status
 
 | 界面 / View | LCD | 版本与环境 / Build and environment |
