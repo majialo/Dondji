@@ -22,6 +22,7 @@
 #include "app/common.h"
 #ifdef ENABLE_DOPPLER
     #include "app/doppler/doppler_app.h"
+    #include "app/cw.h"
 #endif
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
@@ -329,7 +330,10 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
                 toggle_chan_scanlist();
                 break;
             }
-#ifdef ENABLE_VOX
+#ifdef ENABLE_DOPPLER
+            if (gScreenToDisplay == DISPLAY_MAIN && !gInputBoxIndex && !gDTMF_InputMode && gScanStateDir == SCAN_OFF)
+                gCWRequested = true;
+#elif defined(ENABLE_VOX)
             ACTION_Vox();
 //#else
 //          toggle_chan_scanlist();

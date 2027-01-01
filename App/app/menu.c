@@ -259,7 +259,7 @@ static void MENU_PinyinReset(void)
 }
 
 // Forward declaration
-static const char *MENU_GetMemNameLettersByKey(const KEY_Code_t key);
+#include "app/letters.h"
 
 // Check if a pinyin matches a digit sequence (T9 style)
 static bool MENU_PinyinMatchesDigits(const char* pinyin, uint8_t py_len)
@@ -367,16 +367,6 @@ void MENU_EnsurePinyinPageVisible(void)
 }
 
 #endif
-
-static const char *MENU_GetMemNameLettersByKey(const KEY_Code_t key)
-{
-    static const char *const map[] = {
-        "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"
-    };
-    if (key < KEY_2 || key > KEY_9)
-        return NULL;
-    return map[key - KEY_2];
-}
 
 static void MENU_BuildMemNameCandidatesFromKey(const KEY_Code_t key)
 {

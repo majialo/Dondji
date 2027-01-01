@@ -11,7 +11,7 @@ with open("build/Fusion/Dondji.fusion.elf", "rb") as source:
 for key, fn, pressed, held, screen, digits, expected in [
     (5,0,1,1,0,0,1), (5,1,0,0,0,0,1), (5,1,1,1,0,0,0),
     (5,0,1,0,0,0,0), (5,0,1,1,1,0,0), (5,0,1,1,0,1,0),
-    (5,0,0,1,0,0,0), (7,1,0,0,0,0,0), (0,0,1,1,0,0,2),
+    (5,0,0,1,0,0,0), (7,1,0,0,0,0,3), (0,0,1,1,0,0,2),
     (0,0,0,1,0,0,0), (0,0,1,1,0,1,0)
 ]:
     cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -29,6 +29,7 @@ for key, fn, pressed, held, screen, digits, expected in [
     cpu.emu_start(addr["MAIN_ProcessKeys"] | 1, 0x801ff00, count=5000)
     assert cpu.reg_read(UC_ARM_REG_PC) == 0x801ff00
     assert cpu.mem_read(addr["gWeatherRequested"],1)[0] == (expected == 1)
+    assert cpu.mem_read(addr["gCWRequested"],1)[0] == (expected == 3)
     assert cpu.mem_read(addr["gDopplerRequested"],1)[0] == (expected == 2)
     assert cpu.mem_read(addr["gEeprom"],292) == before
 print("11 Fusion ELF key cases passed")

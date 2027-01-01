@@ -43,6 +43,7 @@
 #include "app/app.h"
 #ifdef ENABLE_DOPPLER
     #include "app/doppler/doppler_app.h"
+    #include "app/cw.h"
 #endif
 #include "app/dtmf.h"
 #include "app/mdc1200.h"
@@ -323,6 +324,10 @@ void Main(void)
 
     while (true) {
 #ifdef ENABLE_DOPPLER
+        if (gCWRequested) {
+            gCWRequested = false;
+            APP_RunCW();
+        }
         if (gDopplerRequested || gWeatherRequested) {
             gDopplerRequested = false;
             APP_RunReceiver(gWeatherRequested);

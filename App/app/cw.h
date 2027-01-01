@@ -28,4 +28,5 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+extern bool gCWRequested;
 void APP_RunCW(void);

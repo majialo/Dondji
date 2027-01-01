@@ -93,6 +93,7 @@ for key, name in enumerate(("ACTION_FM", None, "COMMON_SwitchVFOs", "COMMON_Swit
     assert get("gWasFKeyPressed")
     press(key)
     check(calls == ([name] if name else []) and not get("gWasFKeyPressed")
+          and get("gCWRequested") == (key == 7)
           and get("gWeatherRequested") == (key == 5) and not get("gDopplerRequested")
           and get("gRequestSaveVFO") == (key in (1,9)) and get(v+43) == (key == 8))
 for key in range(10):
@@ -100,14 +101,14 @@ for key in range(10):
     press(15)
     press(key,True)
     expected = {8:["ACTION_BackLightOnDemand"],9:["ACTION_BackLight"]}.get(key,[])
-    check(calls == expected and not get("gDopplerRequested") and not get("gWeatherRequested"))
+    check(calls == expected and not get("gCWRequested") and not get("gDopplerRequested") and not get("gWeatherRequested"))
 for key, name in [(0,None),(1,None),(2,"COMMON_SwitchVFOs"),(3,"APP_RunSpectrum"),
                   (4,"SCANNER_Start"),(5,None),(6,"ACTION_Power"),(7,None),(8,None),
                   (9,"RADIO_CheckValidChannel"),(10,"ACTION_Handle"),(14,"ACTION_Scan"),
                   (15,"COMMON_KeypadLockToggle")]:
     reset()
     press(key,True)
-    check(calls == ([name] if name else []) and get("gDopplerRequested") == (key == 0)
+    check(not get("gCWRequested") and calls == ([name] if name else []) and get("gDopplerRequested") == (key == 0)
           and get("gWeatherRequested") == (key == 5) and get(v+43) == (key == 8)
           and get("gScanRangeStart",4) == (14552500 if key == 7 else 0))
 reset(True)

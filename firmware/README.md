@@ -4,9 +4,19 @@
 
 | Version | File | SHA-256 | Commit | Date | Models |
 |---|---|---|---|---|---|
+| Dev0.5.2 | Fusion-Dev0.5.2.bin | 764fac1d4a8da6a8ddfe76d8122975c0c5d739f5a662b95b97182eaf717a39e8 | 3c2945bc91f814eb8ad0e2b0d9b0f69304934aaf | 2027-01-01 | UV-K1, UV-K5(8)/K6 V3 |
 | Dev0.5.1 | Fusion-Dev0.5.1.bin | 3db8dd786f13afaf462c96b5c0b8c9dbc2d5d2b80a38a814e3e0a4a00f41dbce | ae3b0344d3a4ad21af21adb3d9cd112395caf8f8 | 2026-12-31 | UV-K1, UV-K5(8)/K6 V3 |
 | Dev0.5 | Fusion-Dev0.5.bin | da516622c0a1f34f4cf2b6304aa94463c5ca03927ea8efc88b09dc9cedc52aca | 4f8c22dfb0e47acd4c4e7a3e35f97395b325e716 | 2026-12-31 | UV-K1, UV-K5(8)/K6 V3 |
 | Dev0.4 | Fusion-Dev0.4.bin | 5b2abcf21d3993c741534e80d1745d5b2b0c1232480ca78762a4e24376426eb6 | 7bc024e311a836f5f419678ddc02e8db8e4c6665 | 2026-12-30 | UV-K1, UV-K5(8)/K6 V3 |
+
+## Dev0.5.2
+
+[下载 Fusion-Dev0.5.2.bin](Fusion-Dev0.5.2.bin)
+
+- F+7 打开本地 CW 手动练习与文字转码，支持九键输入、5–40 WPM、侧音选择及循环播放。长按 7 保留原功能。
+- Flash 117,600 B，静态 RAM 14,272 B，BIN 117,600 B。
+- **测试**　主机转码和时序、ARM ELF 按键及寄存器模拟、382 帧界面、信道保存、多普勒与 SAME 软件回归通过。扬声器、按键手感和物理射频隔离待真机验收。
+- **兼容性**　沿用 Dev0.5 系列配置布局。练习内容仅在当前会话保留，无无线电 CW 收发功能。
 
 ## Dev0.5.1
 

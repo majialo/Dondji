@@ -335,11 +335,11 @@ static void test_frequency_and_audio(void)
     assert(audioChanges == 1 && speaker);
     g.af = BK4819_AF_BASEBAND2;
     gLowBattery = true;
-    battery_tick();
+    APP_ModalBatteryTick(false);
     assert(speaker && audioChanges == 1);
     assert(((regs[BK4819_REG_47] >> 8) & 0xFu) == g.af);
     batteryShutdown = true;
-    battery_tick();
+    APP_ModalBatteryTick(false);
     assert(gReducedService && ((regs[BK4819_REG_47] >> 8) & 0xFu) == BK4819_AF_MUTE);
     batteryShutdown = gLowBattery = false;
     gReducedService = 0;

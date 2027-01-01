@@ -382,11 +382,11 @@ static void weather_battery(uint32_t now)
     g.dirty = true;
 }
 
-static void battery_tick(void)
+void APP_ModalBatteryTick(bool local)
 {
     if ((++gBatteryCheckCounter & 1u) == 0) {
         if (!gBatteryUpdatePaused && gBatteryUpdateDelayCountdown == 0) {
-            if (g.noaa) {
+            if (!local && g.noaa) {
                 if (!weather.af.pending) {
                     weather.batteryDue = now_ms();
                     weather.af.pending = true;
@@ -402,9 +402,9 @@ static void battery_tick(void)
         BATTERY_GetReadings(true);
     }
     // Beeps use TX DSP even with PA off. Keep blink/shutdown but leave SAME running.
-    BATTERY_Service500ms(!g.noaa);
+    BATTERY_Service500ms(!local && !g.noaa);
     // The warning beep leaves the AF muted even when the modal squelch is still open.
-    if (!g.noaa && gLowBattery && !gLowBatteryConfirmed && gEnableSpeaker && !gReducedService)
+    if (!local && !g.noaa && gLowBattery && !gLowBatteryConfirmed && gEnableSpeaker && !gReducedService)
         BK4819_SetAF(g.af);
     if (gBacklightCountdown_500ms && --gBacklightCountdown_500ms == 0)
         BACKLIGHT_TurnOff();
@@ -512,7 +512,7 @@ __attribute__((noinline)) void APP_RunReceiver(bool noaa)
         }
         if (gNextTimeslice_500ms) {
             gNextTimeslice_500ms = false;
-            battery_tick();
+            APP_ModalBatteryTick(false);
         }
         SYSTEM_DelayMs(2);
     }
@@ -528,7 +528,7 @@ __attribute__((noinline)) void APP_RunReceiver(bool noaa)
             released++;
         if (gNextTimeslice_500ms) {
             gNextTimeslice_500ms = false;
-            battery_tick();
+            APP_ModalBatteryTick(false);
         }
     }
     gPttDebounceCounter = 0;
